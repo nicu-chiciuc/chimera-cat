@@ -160,6 +160,8 @@ export interface ViewOpts {
   song: number | null;
   /** show the controls (bar=0 hides them, for renders) */
   bar: boolean;
+  /** every line and its glow this many times as wide (for clips shown small) */
+  thick: number;
 }
 
 export function viewOpts(search: string): ViewOpts {
@@ -184,5 +186,6 @@ export function viewOpts(search: string): ViewOpts {
     still: flag("still"),
     song: q.get("song") ? Math.max(0, num("song", 0)) : null,
     bar: q.get("bar") !== "0",
+    thick: Math.min(8, Math.max(0.25, num("thick", 1))),
   };
 }

@@ -237,5 +237,5 @@ pushes one, and other parameters are kept as written. The tools' parameters
 (ortho px per unit), `at=x,y`, `only=`/`hide=` (groups: `rings`, `verticals`, `meridians`,
 `profile`, `earwire`, `lids`, `ball`, `pupil`, `nose`, `mouth`, `muzzle`, `markings`, `highlights`,
 `whiskers`, `throat`, `paws`), `still=1`, `data=placeholder`, `song=5.77` (the throat and the cat's
-performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no controls). `hide=throat`
+performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no controls), `thick=2` (every line and its glow twice as wide, for clips shown small). `hide=throat`
 hides the throat's drawing whatever the switch says. The teeth and the open mouth's bold outline go with the `mouth` group.

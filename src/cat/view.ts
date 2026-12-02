@@ -11,6 +11,8 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import type { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { Beams } from "../../vendor/chimera/ui/render/beams3d.ts";
 import { Glow } from "../../vendor/chimera/ui/render/vector.ts";
 import { V } from "../../vendor/chimera/ui/colors.ts";
@@ -241,6 +243,12 @@ export function mountCat(
   let throatOn = !!inner && addr.get(THROAT);
   const throatShown = shown("throat");
   if (inner) model.add(inner.group);
+  // the tools' `thick`: every line that many times as wide, and the glow with it (below)
+  const lineMats = new Set<LineMaterial>();
+  model.traverse((x) => {
+    if (x instanceof LineSegments2) lineMats.add(x.material);
+  });
+  for (const m of lineMats) m.linewidth *= o.thick;
   // the song: the throat's pose follows the sound's clock, and eases back to rest when it stops
   const sample = throat ? poseSampler(throat.poses) : null;
   const goal = new Float32Array(throat?.rest.length ?? 0), from = new Float32Array(goal.length);
@@ -585,7 +593,7 @@ export function mountCat(
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(glCanvas, 0, 0, canvas.width, canvas.height);
-    glow.apply(canvas, ctx, dpr);
+    glow.apply(canvas, ctx, dpr * o.thick);
   };
 
   let raf = 0, last = performance.now(), drawn = false;
