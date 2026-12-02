@@ -184,14 +184,18 @@ export function mountCat(
   }
   const ui = pageControls(box, addr, { pages: !!video, play: throat ? () => setSinging(!singing) : null, hidden: !o.bar });
   const pad = { top: parseFloat(getComputedStyle(box).paddingTop), bottom: parseFloat(getComputedStyle(box).paddingBottom) };
-  /** the video page: two equal squares, side by side in a wide box, the video on top in a tall one, clear of the controls */
+  /**
+   * Below the controls. In a tall box the cat alone leaves as much room at the bottom, so it stays in the
+   * middle, clear of the buttons an app's browser lays over the bottom of a page. The video page: two equal
+   * squares, side by side in a wide box, the video on top in a tall one.
+   */
   const place = () => {
+    const room = ui.reserved();
+    box.style.paddingTop = `${Math.max(pad.top, room)}px`;
+    box.style.paddingBottom = !videoOn && box.clientHeight > box.clientWidth ? `${Math.max(pad.bottom, room)}px` : "";
     if (!video) return;
     box.style.display = videoOn ? "flex" : "";
     video.style.display = videoOn ? "block" : "none";
-    const room = videoOn ? ui.reserved() : null;
-    box.style.paddingTop = room ? `${Math.max(pad.top, room.top)}px` : "";
-    box.style.paddingBottom = room ? `${Math.max(pad.bottom, room.bottom)}px` : "";
     if (!videoOn) {
       canvas.style.width = canvas.style.height = "100%";
       return;
@@ -660,7 +664,7 @@ export function mountCat(
       video.load();
       video.remove();
       if (videoBlob) URL.revokeObjectURL(videoBlob);
-      box.style.display = box.style.paddingTop = box.style.paddingBottom = "";
     }
+    box.style.display = box.style.paddingTop = box.style.paddingBottom = "";
   };
 }

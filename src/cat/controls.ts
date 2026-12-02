@@ -1,6 +1,7 @@
 /**
  * The page's controls, each drawn as what it is: the two pages as tabs (links), the code as a link,
  * Play as the one round button, the colour as a two-way choice (radios) and the throat as a switch (a checkbox).
+ * They sit at the top of the box: an app showing the page in its own browser lays its buttons over the bottom.
  * They read and write only the address (address.ts); the view follows the address.
  */
 import { COLOR, THROAT, type Address, type Page } from "./address.ts";
@@ -8,12 +9,13 @@ import type { Look } from "./lines.ts";
 import { V } from "../../vendor/chimera/ui/colors.ts";
 
 const CSS = `
-.cat-ui { position: absolute; left: 0; right: 0; z-index: 1; box-sizing: border-box; display: flex; align-items: center;
+.cat-ui { position: absolute; top: 0; left: 0; right: 0; z-index: 1; box-sizing: border-box;
   font: 15px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #ececec; pointer-events: none;
   -webkit-tap-highlight-color: transparent; }
 .cat-ui *, .cat-ui *::after { box-sizing: border-box; }
 .cat-ui a, .cat-ui button, .cat-ui label { pointer-events: auto; }
-.cat-top { top: 0; padding: 6px 10px 0; }
+.cat-top, .cat-bar { display: flex; align-items: center; }
+.cat-top { padding: 6px 10px 0; }
 .cat-tabs { display: flex; gap: 4px; }
 .cat-top a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; color: #a6a6a6; text-decoration: none;
   border-bottom: 2px solid transparent; }
@@ -21,7 +23,7 @@ const CSS = `
 .cat-code { margin-left: auto; }
 .cat-code svg { display: block; width: 20px; height: 20px; }
 .cat-tabs a[aria-current="page"] { color: #fff; border-bottom-color: #fff; font-weight: 600; }
-.cat-bar { bottom: 0; flex-wrap: wrap; gap: 12px 28px; padding: 12px 16px 16px; }
+.cat-bar { flex-wrap: wrap; gap: 8px 28px; padding: 10px 16px 0; }
 .cat-song { display: flex; align-items: center; gap: 16px; flex: 1 1 240px; }
 .cat-play { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
   background: #f2f2f2; color: #000; cursor: pointer; }
@@ -62,8 +64,8 @@ export interface Controls {
   progress(f: number): void;
   /** the controls as the address has them */
   sync(): void;
-  /** the room the top row and the bar take at the top and bottom of the box, with a little air (0 when hidden) */
-  reserved(): { top: number; bottom: number };
+  /** the room the controls take at the top of the box, with a little air (0 when hidden) */
+  reserved(): number;
   remove(): void;
 }
 
@@ -83,7 +85,8 @@ export function controls(box: HTMLElement, addr: Address, o: { pages: boolean; p
   }
   if (getComputedStyle(box).position === "static") box.style.position = "relative";
 
-  const top = el("div", "cat-ui cat-top", null);
+  const ui = el("div", "cat-ui", null);
+  const top = el("div", "cat-top", ui);
   const tabs = o.pages ? el("nav", "cat-tabs", top) : null;
   tabs?.setAttribute("aria-label", "Pages");
   const links = PAGES.map(([page, text]) => {
@@ -101,7 +104,7 @@ export function controls(box: HTMLElement, addr: Address, o: { pages: boolean; p
   code.innerHTML = MARK;
   code.append("GitHub");
 
-  const bar = el("div", "cat-ui cat-bar", null);
+  const bar = el("div", "cat-bar", ui);
   const song = o.play ? el("div", "cat-song", bar) : null;
   const play = song ? el("button", "cat-play", song) : null;
   const fill = song ? el("div", "cat-fill", el("div", "cat-line", song)) : null;
@@ -134,16 +137,14 @@ export function controls(box: HTMLElement, addr: Address, o: { pages: boolean; p
     throat.append("Throat");
   }
 
-  for (const e of [top, bar]) {
-    if (o.hidden) e.style.display = "none";
-    box.append(e);
-  }
-  const ui: Controls = {
+  if (o.hidden) ui.style.display = "none";
+  box.append(ui);
+  const self: Controls = {
     show(singing) {
       if (!play) return;
       play.setAttribute("aria-label", singing ? "Stop" : "Play");
       play.innerHTML = singing ? STOP : PLAY;
-      if (!singing) ui.progress(0);
+      if (!singing) self.progress(0);
     },
     progress(f) {
       if (fill) fill.style.transform = `scaleX(${Math.min(1, Math.max(0, f))})`;
@@ -158,16 +159,10 @@ export function controls(box: HTMLElement, addr: Address, o: { pages: boolean; p
       for (const r of radios) r.input.checked = r.look === look;
       if (throatBox) throatBox.checked = addr.get(THROAT);
     },
-    reserved: () => {
-      const air = (h: number) => (h ? h + 8 : 0);
-      return { top: air(top.offsetHeight), bottom: air(bar.offsetHeight) };
-    },
-    remove() {
-      top.remove();
-      bar.remove();
-    },
+    reserved: () => (ui.offsetHeight ? ui.offsetHeight + 8 : 0),
+    remove: () => ui.remove(),
   };
-  ui.sync();
-  ui.show(false);
-  return ui;
+  self.sync();
+  self.show(false);
+  return self;
 }
