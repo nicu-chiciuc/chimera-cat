@@ -1,8 +1,8 @@
 /**
  * Presses SING on a single-file bundle, or on the site, in headless Chrome (never a window) and
  * checks the throat follows the sound's clock:
- *   bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html] [--out sync.json]
- *   bun tools/cattrace/sing_check.ts --url https://smoove.tsx.md [--out sync.json]
+ *   bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html] [--video] [--out sync.json]
+ *   bun tools/cattrace/sing_check.ts --url https://smoove.tsx.md [--video] [--out sync.json]
  * - samples, over the whole clip, the audio element's currentTime against the song time the page
  *   last drew (in an animation frame right after the page's, and at an arbitrary moment), and the
  *   sound's own progress against the wall clock;
@@ -10,6 +10,9 @@
  * - at the end it stops by itself and the picture is the rest picture again;
  * - with the throat hidden, SING turns it on;
  * - `--silent`: a bundle without sound sings on its timer.
+ * - `--video` (a bundle made with --video, or the site): with VIDEO on, the video's time and the
+ *   frames it shows against the sound's clock over the whole song, every animation frame, and the
+ *   video back on its first frame after SING is pressed again and at the end.
  * Every request is logged; the bundle must make none beyond its own file and data URIs, the site
  * none beyond its own origin.
  */
@@ -176,6 +179,61 @@ try {
   await page.waitForTimeout(500);
   report.hiddenThroat = { throatPressedBefore: throatBefore, throatPressedAfterSing: await pressed(page, /^throat$/i), clock: (await sample(page, true)).clock };
   await singButton(page).click();
+
+  // ---- VIDEO on: every animation frame of the song, the video's time against the sound's, and each
+  // frame the video shows against the sound's time then; SING pressed twice and the end both rest it
+  if (args.includes("--video")) {
+    const restVideo = () => page.evaluate(() => {
+      const v = window.__catSing?.video;
+      return { paused: v?.paused ?? null, time: v?.currentTime ?? null };
+    });
+    await open(bundle, "still=1&video=1");
+    await singButton(page).click();
+    await page.waitForTimeout(3000);
+    await singButton(page).click();
+    await page.waitForTimeout(300);
+    const stopped = await restVideo();
+    await singButton(page).click();
+    const run = await page.evaluate(
+      () =>
+        new Promise<{ gaps: [number, number][]; shown: [number, number][]; seeks: number[] }>((done) => {
+          const s = window.__catSing, a = s?.audio, v = s?.video;
+          if (!s || !a || !v) return done({ gaps: [], shown: [], seeks: [] });
+          // [the sound's time, the gap]
+          const gaps: [number, number][] = [], shown: [number, number][] = [];
+          const seeks: number[] = [];
+          let over = false;
+          v.addEventListener("seeking", () => seeks.push(a.currentTime));
+          const onFrame = (_: number, m: VideoFrameCallbackMetadata) => {
+            if (over) return;
+            if (s.clock === "audio") shown.push([a.currentTime, m.mediaTime - a.currentTime]);
+            v.requestVideoFrameCallback(onFrame);
+          };
+          v.requestVideoFrameCallback(onFrame);
+          const tick = () => {
+            over = s.clock === "off";
+            if (over) return done({ gaps, shown, seeks });
+            if (s.clock === "audio" && !v.seeking) gaps.push([a.currentTime, v.currentTime - a.currentTime]);
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
+    await page.waitForTimeout(500);
+    const ms = (x: [number, number][]) => {
+      const q = x.map(([, g]) => g).sort((p, r) => p - r), at = (f: number) => Math.round(1000 * (q[Math.floor(f * (q.length - 1))] ?? NaN));
+      const worst = x.reduce((w, p) => (Math.abs(p[1]) > Math.abs(w[1]) ? p : w), [NaN, 0]);
+      return { n: q.length, minMs: at(0), medianMs: at(0.5), p99Ms: at(0.99), maxMs: at(1), largestAbsMs: Math.round(1000 * Math.abs(worst[1])), largestAtSoundTime: worst[0] };
+    };
+    report.video = {
+      afterSecondPress: stopped,
+      timeMinusSound: ms(run.gaps),
+      shownFrameMinusSound: ms(run.shown),
+      seeksAtSoundTimes: run.seeks,
+      atEnd: await restVideo(),
+      singPressedAtEnd: await pressed(page, /^sing$/i),
+    };
+  }
 
   // ---- no sound: the timer
   if (silent) {

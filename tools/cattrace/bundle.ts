@@ -1,9 +1,10 @@
 /**
  * The cat viewer as one self-contained HTML file (script, lines and wireframe inlined, no requests),
  * to show inline in a chat frame: a 560 px box, full width, dark only inside the box.
- *   bun tools/cattrace/bundle.ts --out cat.html [--data placeholder | --data lines.json] [--wire wire.json] [--audio cat-audio.m4a]
+ *   bun tools/cattrace/bundle.ts --out cat.html [--data placeholder | --data lines.json] [--wire wire.json] [--audio cat-audio.m4a] [--video cat-video.mp4]
  * Without --data: src/cat/cat-lines.json and src/cat/cat-wire.json, or the placeholder while the
  * lines are missing. --audio inlines the video's sound for SING as a data URI; without it SING is silent.
+ * --video inlines the clip for VIDEO; without it there is no VIDEO switch.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -38,6 +39,8 @@ const MIME: Record<string, string> = { m4a: "audio/mp4", mp4: "audio/mp4", aac: 
 const audioType = audioArg ? MIME[audioArg.split(".").pop()?.toLowerCase() ?? ""] : undefined;
 if (audioArg && !audioType) throw new Error(`--audio: unknown sound type ${audioArg}`);
 const audio = audioArg ? `data:${audioType};base64,${readFileSync(resolve(audioArg)).toString("base64")}` : null;
+const videoArg = arg("--video");
+const video = videoArg ? `data:video/mp4;base64,${readFileSync(resolve(videoArg)).toString("base64")}` : null;
 
 const built = await Bun.build({ entrypoints: [`${CAT}/embed.ts`], target: "browser", format: "iife", minify: true });
 if (!built.success) {
@@ -61,7 +64,7 @@ const html = `<!doctype html>
 <body>
 <div id="cat"></div>
 <script id="cat-lines" type="application/json">${json}</script>
-${wire ? `<script id="cat-wire" type="application/json">${wire[0]}</script>\n` : ""}${audio ? `<script id="cat-audio" type="text/plain">${audio}</script>\n` : ""}
+${wire ? `<script id="cat-wire" type="application/json">${wire[0]}</script>\n` : ""}${audio ? `<script id="cat-audio" type="text/plain">${audio}</script>\n` : ""}${video ? `<script id="cat-video" type="text/plain">${video}</script>\n` : ""}
 <script>${js}</script>
 </body>
 </html>
@@ -71,4 +74,5 @@ writeFileSync(out, html);
 const n = lines.groups.reduce((s, g) => s + g.lines.length, 0);
 const wireNote = wire ? `, wireframe of ${wire[1].groups.reduce((s, g) => s + g.lines.length, 0)} lines from ${wireSrc}` : ", no wireframe";
 const audioNote = audio ? `, sound ${audio.length} bytes as a data URI from ${resolve(audioArg ?? "")}` : ", no sound";
-console.log(`${resolve(out)}: ${Buffer.byteLength(html)} bytes, ${lines.groups.length} groups, ${n} lines from ${src}${wireNote}${audioNote}`);
+const videoNote = video ? `, video ${video.length} bytes` : "";
+console.log(`${resolve(out)}: ${Buffer.byteLength(html)} bytes, ${lines.groups.length} groups, ${n} lines from ${src}${wireNote}${audioNote}${videoNote}`);

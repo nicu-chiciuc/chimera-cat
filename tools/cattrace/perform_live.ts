@@ -27,7 +27,7 @@ const errors: string[] = [];
 try {
   const page = await browser.newPage({ viewport: { width: 728, height: 640 }, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${url}?yaw=0&pitch=0`, { waitUntil: "load" });
+  await page.goto(`${url}?yaw=0&pitch=0&look=blue`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__catReady === true);
   await page.waitForTimeout(500);
   const rest = await page.locator("#cat canvas").screenshot();
@@ -57,7 +57,7 @@ try {
     console.log(`live at song time ${drawn?.toFixed(3)} s: ${diff} pixels differ from the rest picture`);
   }
   for (const t of TIMES) {
-    await page.goto(`${url}?yaw=0&pitch=0&still=1&song=${t}`, { waitUntil: "load" });
+    await page.goto(`${url}?yaw=0&pitch=0&look=blue&still=1&song=${t}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__catReady === true);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.locator("#cat canvas").screenshot({ path: `${out}/held-${t}.png` });
