@@ -44,7 +44,8 @@ pnpm run build    # writes dist/: the page and its sound
 
 `alchemy.run.ts` is an [Alchemy](https://alchemy.run) stack with one Cloudflare Worker that serves
 `dist/` as static assets. `.github/workflows/alchemy.yml` deploys `main` to production and each
-pull request to its own preview.
+pull request to its own preview. `public/_headers` sends `Cache-Control: no-transform`, so
+Cloudflare does not inject its analytics beacon into the page, and serves the sound as `audio/mp4`.
 
 ## License
 

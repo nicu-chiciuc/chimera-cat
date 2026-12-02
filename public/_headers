@@ -1,0 +1,5 @@
+# no-transform: Cloudflare serves the files as built and injects no analytics beacon
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/cat-audio.m4a
+  Content-Type: audio/mp4
