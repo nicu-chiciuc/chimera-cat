@@ -1,0 +1,17 @@
+# The Samebase deploy standard, with the shared workflow of samebase/samebase. A push to main
+# deploys the stage `prod`; a pull request deploys `pr-<number>`, and closing it destroys that stage.
+name: Alchemy
+on:
+  push: { branches: [main] }
+  pull_request: { types: [opened, synchronize, reopened, closed] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  alchemy:
+    uses: samebase/samebase/.github/workflows/alchemy-deploy.yml@01d2bd218777c0a049310b61c7f19260a12b616d
+    permissions: { contents: read, pull-requests: write }
+    with: { build: pnpm run build, detect-drift: true }
+    secrets:
+      ALCHEMY_ENV: |
+        CLOUDFLARE_API_TOKEN=${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID=${{ vars.CLOUDFLARE_ACCOUNT_ID }}

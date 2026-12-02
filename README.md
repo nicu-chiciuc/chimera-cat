@@ -1,0 +1,52 @@
+# CHIMERA cat
+
+https://cat.tsx.md
+
+A kitten from a short meme clip, traced into a wireframe of glowing lines, with the vocal tract of
+[CHIMERA](https://github.com/jamesondh/chimera-vocal-synth), a voice synthesiser, drawn inside it.
+Press SING: the clip's 22 seconds of sound play, the throat sings along as CHIMERA's would, and the
+cat performs the kitten's mouth, eyes and head. Drag to turn it, scroll to zoom.
+
+The page needs no engine. Everything it draws comes from data files in `src/cat/`, made once by the
+tools in `tools/cattrace/`.
+
+## Run it
+
+Needs pnpm.
+
+```sh
+pnpm install
+pnpm dev          # http://127.0.0.1:5327/
+pnpm run build    # writes dist/: the page and its sound
+```
+
+## Make the data again
+
+`tools/cattrace/README.md` describes every step. In short:
+
+- The bulk inputs and outputs live outside the checkout, in the folder named by `CAT_DATA`. The
+  only input is the clip, at `$CAT_DATA/video/cat.mp4`.
+- The tracing pipeline is Python (`tools/cattrace/*.py`); some steps download models from Hugging
+  Face.
+- The throat and its song come from CHIMERA's own engine. Those two extractors load it from a
+  CHIMERA checkout given with `--chimera <path>`: upstream at commit `9ce7771`, with
+  `bun install && bun run wasm` done there.
+
+  ```sh
+  bun tools/cattrace/sing_track.ts --chimera ../chimera-vocal-synth
+  bun tools/cattrace/throat.ts --chimera ../chimera-vocal-synth
+  ```
+
+- The video (`cat-sing.mp4` and a side-by-side with the clip) is rendered from the page by
+  `CAT_DATA=… PY=… sh tools/cattrace/final.sh`, which needs Bun, ffmpeg and Chrome.
+
+## Deploy
+
+`alchemy.run.ts` is an [Alchemy](https://alchemy.run) stack with one Cloudflare Worker that serves
+`dist/` as static assets. `.github/workflows/alchemy.yml` deploys `main` to production and each
+pull request to its own preview.
+
+## License
+
+MIT. The page includes a few files of CHIMERA, copied unchanged in `vendor/chimera/` under
+CHIMERA's MIT licence. See [LICENSE](LICENSE).
