@@ -11,7 +11,9 @@ import throatFile from "./throat.generated.json";
 import posesFile from "./throat-poses.generated.json";
 import motionFile from "./motion-track.generated.json";
 import shapesFile from "./motion-shapes.generated.json";
+import pawsFile from "./paws-track.generated.json";
 import { parseMotion, parseShapes } from "./perform.ts";
+import { parsePaws } from "./paws.ts";
 
 const box = document.getElementById("cat");
 const json = document.getElementById("cat-lines")?.textContent;
@@ -20,5 +22,5 @@ const wireJson = document.getElementById("cat-wire")?.textContent;
 const wire = wireJson ? parseCatWire(JSON.parse(wireJson)) : null;
 const audio = document.getElementById("cat-audio")?.textContent?.trim() || null;
 const throat = wire ? parseThroat(throatFile, parsePoses(posesFile)) : null;
-const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile) } : null;
+const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile), paws: parsePaws(pawsFile, motionFile) } : null;
 mountCat(box, parseCatLines(JSON.parse(json)), wire, throat, viewOpts(location.search), { touchScroll: true, audio, perf, onDrawn: () => (window.__catReady = true) });

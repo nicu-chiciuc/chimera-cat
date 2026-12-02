@@ -19,6 +19,7 @@ Turns the kitten in the source clip (`$CAT_DATA/video/cat.mp4`) into the page's 
   blendable poses of the throat's lines (`poses.py`, see "SING on the page").
 - `src/cat/motion-track.generated.json`, `src/cat/motion-shapes.generated.json`: the kitten's own
   motion and the shapes it is drawn with (see "The kitten's own motion").
+- `src/cat/paws-track.generated.json`: the front paws per frame (see "The paws").
 
 ## Environment
 
@@ -123,6 +124,32 @@ yaw, pitch and roll, and where the head is in the frame. No model, no new packag
 
 `motion_common.py` holds the cut list, the pose's convention and the base pose (frame 33 on the shell).
 
+### The paws
+
+Whenever the kitten's front paws show (frames 125–146, 219–247, 267–280, 312–333, 362–394), they are pressed
+together, toes up, in front of the chest; in the wide shots its front legs go down in front of the
+body and the frame cuts them above the paws.
+
+| step | command | output |
+|---|---|---|
+| p1 | `$PY paw_track.py` | `src/cat/paws-track.generated.json`: per frame whether the pair is seen and where its toes are (null when not), the frame's lower edge, the fur's and the paws' colours; `report/paws/mask.png` (every frame's mask), `report/paws/curves.png`. It reads the head's place from the motion track, so it runs after m2 |
+
+The pair reads against the fur by colour (far less saturated); the script's docstring has the rules.
+`src/cat/paws.ts` draws the legs by the shell's recipe (rings at the shell's spacing, four lines
+along each leg, three grooves between the toes, the shell's line style and its fade at the bottom)
+and holds the page's rules:
+- **Rest** (SING off): sitting, the legs down in front of the chest, the paws on the floor.
+- **Raised**: the paws pressed together toes up, the forearms standing under them; a sighting puts
+  the toes where the video has them, brought from the head's scale to the paws' depth (the video's
+  lens taken as the page's 24°). The forearm swings forwards about the elbow between the two poses.
+- **Unseen**: in a shot where the paws show, between that shot's sightings (or at the one there is),
+  kept under the frame's lower edge; in a shot where they never show, at rest. Eased over 2 frames.
+- The legs cover what is behind them, as the open mouth does: the shell's lines and the throat behind
+  a leg dim to 30%, and the profile and features there are not drawn.
+
+The paws are their own group, `paws`, and stay out of the framing: the camera fits the shell and the
+features as before.
+
 ## The cat performing, and the video
 
 While SING plays, the cat performs the motion track on the sound's clock, as the throat does, and
@@ -174,7 +201,7 @@ animation, GOP 60, the sound copied, `+faststart`. The side by side reads the vi
   `sing_track.ts` the singing track; `sing_mouth.py` the mouth measured; `poses.py` the song as
   blendable poses.
 - `motion_common.py`, `motion_track.py`, `motion_build.py`, `motion_shapes.py`, `motion_preview.py`
-  the kitten's motion.
+  the kitten's motion; `paw_track.py` its paws.
 - `perform_check.ts`, `render.ts`, `perform_live.ts`, `final.py`, `final.sh` the performance's
   checks, renders, sheets and the videos.
 - `shot.ts` headless shots of the page (the dev server, or `--base` another server such as the
@@ -185,6 +212,6 @@ The page: `pnpm dev` at the repository root, then `http://127.0.0.1:5327/`. URL 
 (`src/cat/lines.ts`): `look=blue|cat` (blue by default), `yaw`, `pitch`, `ortho=1`, `zoom`, `ppu`
 (ortho px per unit), `at=x,y`, `only=`/`hide=` (groups: `rings`, `verticals`, `meridians`,
 `profile`, `earwire`, `lids`, `ball`, `pupil`, `nose`, `mouth`, `muzzle`, `markings`, `highlights`,
-`whiskers`, `throat`), `still=1`, `data=placeholder`, `song=5.77` (the throat and the cat's
+`whiskers`, `throat`, `paws`), `still=1`, `data=placeholder`, `song=5.77` (the throat and the cat's
 performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no switch row). The
 teeth and the open mouth's bold outline go with the `mouth` group.
