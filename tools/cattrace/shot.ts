@@ -9,7 +9,7 @@
  * The single-file bundle instead: --bundle cat.html --width 728 --out bundle.png (--page goes
  * back to the page). --path cat.html shoots another page of the server.
  * Starts the vite dev server on 5327 when none is there, and stops it at the end; --base
- * https://cat.tsx.md (anywhere in the arguments) shoots that server instead.
+ * https://smoove.tsx.md (anywhere in the arguments) shoots that server instead.
  */
 import { chromium, type Page } from "playwright-core";
 import { mkdirSync } from "node:fs";

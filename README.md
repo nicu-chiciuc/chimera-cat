@@ -1,6 +1,6 @@
 # CHIMERA cat
 
-https://cat.tsx.md
+https://smoove.tsx.md
 
 A kitten from a short meme clip, traced into a wireframe of glowing lines, with the vocal tract of
 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth), a voice synthesiser, drawn inside it.

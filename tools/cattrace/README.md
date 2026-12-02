@@ -102,7 +102,7 @@ end, the throat eases back to rest (0.3 s). It turns THROAT on; turning THROAT o
 - `throat.ts` seats the throat `SEAT` (0.5) units further back than the fit puts it, so the singing
   lips' end stays inside the muzzle. After changing the seat or the head's drawing, rerun 7, s3 and s5.
 - `bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html]`, or `--url
-  https://cat.tsx.md`, presses SING headless and checks the drawn song time against the audio clock,
+  https://smoove.tsx.md`, presses SING headless and checks the drawn song time against the audio clock,
   the stop, the end and the requests.
 
 `src/cat/sing.ts` reads the track: `articAt` (the articulation at a time) and `teleAt` (the vocal

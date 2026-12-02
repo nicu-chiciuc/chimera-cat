@@ -2,7 +2,7 @@
  * Presses SING on a single-file bundle, or on the site, in headless Chrome (never a window) and
  * checks the throat follows the sound's clock:
  *   bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html] [--out sync.json]
- *   bun tools/cattrace/sing_check.ts --url https://cat.tsx.md [--out sync.json]
+ *   bun tools/cattrace/sing_check.ts --url https://smoove.tsx.md [--out sync.json]
  * - samples, over the whole clip, the audio element's currentTime against the song time the page
  *   last drew (in an animation frame right after the page's, and at an arbitrary moment), and the
  *   sound's own progress against the wall clock;
