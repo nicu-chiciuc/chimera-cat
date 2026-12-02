@@ -4,10 +4,10 @@
  * canvas and given the 2D screens' `Glow`. The shell (wire.ts) is the head's recipe: rings by
  * height, verticals over the face, meridians round the back. The midline profile is the strong
  * line, and the features are their own groups, each in its own style; CHIMERA's throat
- * (throat.ts) shows through, and SING plays the video's sound while it sings along (player.ts,
+ * (throat.ts) shows through, and Play plays the video's sound while it sings along (player.ts,
  * poses.ts) and the cat performs the kitten's own mouth, eyes and head (perform.ts). Drag to turn, wheel or pinch to zoom, right-drag to pan, double-click to go back to
- * the start. VIDEO shows the clip beside the cat on the sound's clock, and the camera frames the cat
- * as the clip frames the kitten.
+ * the start. The video page shows the clip beside the cat on the sound's clock, and the camera frames the cat
+ * as the clip frames the kitten. The page and the options come from the address (address.ts).
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -21,6 +21,8 @@ import { poseSampler } from "./poses.ts";
 import { songPlayer } from "./player.ts";
 import { Bend, faceAt, insideLoop, mixFace, REST_FACE, type Face, type CatPerformance } from "./perform.ts";
 import { mixPaws, pawsAt, pawView, REST_PAWS, type PawPose } from "./paws.ts";
+import { address, COLOR, THROAT, type Routes } from "./address.ts";
+import { controls as pageControls } from "./controls.ts";
 
 interface Style {
   color: string;
@@ -33,7 +35,7 @@ interface Style {
  * Each feature group's beam per look. Blue is the head's own: the midline profile as its skin
  * outline, the ears as its ears, the eyes as its eyes (ball, pupil, lids; the kitten's iris
  * fills the opening, so a separate iris ring made a target of each eye), the nose and mouth as its
- * nose. The cat look takes warm colours at the same weights.
+ * nose. The brown look takes warm colours at the same weights.
  */
 const STYLES: Record<Look, Record<string, Style>> = {
   blue: {
@@ -51,7 +53,7 @@ const STYLES: Record<Look, Record<string, Style>> = {
     markings: { color: V.blueDim, width: 0.9, alpha: 0.6 },
     muzzle: { color: V.blueMid, width: 0.9, alpha: 0.5 },
   },
-  cat: {
+  brown: {
     profile: { color: "#ffa860", width: 1.5, alpha: 1 },
     earwire: { color: "#c8703a", width: 1.05, alpha: 0.9 },
     ball: { color: "#b07850", width: 1.0, alpha: 0.35 },
@@ -87,7 +89,7 @@ const TEETH_FROM = 0.35, TEETH_FULL = 0.55;
 const GLINT_SHUT = 0.25, GLINT_OPEN = 0.5;
 /** the slow idle sway: radians and its rate (rad/s) */
 const SWAY = 0.05, SWAY_RATE = 0.5;
-/** VIDEO: frames the playing video may drift from the sound before it is set right */
+/** the video page: frames the playing video may drift from the sound before it is set right */
 const DRIFT = 1.5;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -96,48 +98,6 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-
-/** the look switch's two words, and when there is a throat its on/off word and the song's, and the video's, in the box's top-right corner */
-function lookSwitch(
-  box: HTMLElement,
-  look: Look,
-  onPick: (l: Look) => void,
-  throat: { on: boolean; toggle: () => void; sing: () => void } | null,
-  video: { on: boolean; toggle: () => void } | null,
-): HTMLElement & { show: (l: Look, throatOn: boolean, singing: boolean, videoOn: boolean) => void } {
-  if (getComputedStyle(box).position === "static") box.style.position = "relative";
-  const bar = document.createElement("div");
-  bar.style.cssText = "position:absolute;top:10px;right:12px;display:flex;gap:2px;z-index:1";
-  const word = (text: string, onClick: () => void) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = text;
-    b.style.cssText =
-      "font:500 11px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;background:none;border:0;padding:8px 8px;cursor:pointer";
-    b.addEventListener("click", onClick);
-    bar.append(b);
-    return b;
-  };
-  const buttons = (["cat", "blue"] as const).map((l) => ({ l, b: word(l, () => onPick(l)) }));
-  const throatButton = throat ? word("throat", throat.toggle) : null;
-  if (throatButton) throatButton.style.marginLeft = "10px";
-  const singButton = throat ? word("sing", throat.sing) : null;
-  const videoButton = video ? word("video", video.toggle) : null;
-  if (videoButton) videoButton.style.marginLeft = "10px";
-  const mark = (b: HTMLButtonElement, on: boolean) => {
-    b.setAttribute("aria-pressed", String(on));
-    b.style.color = on ? V.blue : V.blueDim;
-  };
-  const show = (cur: Look, throatOn: boolean, singing: boolean, videoOn: boolean) => {
-    for (const { l, b } of buttons) mark(b, l === cur);
-    if (throatButton) mark(throatButton, throatOn);
-    if (singButton) mark(singButton, singing);
-    if (videoButton) mark(videoButton, videoOn);
-  };
-  show(look, throat?.on ?? false, false, video?.on ?? false);
-  box.append(bar);
-  return Object.assign(bar, { show });
-}
 
 /** points kept by a clip, at their rest place */
 type Keep = (x: number, y: number, z: number) => boolean;
@@ -184,20 +144,21 @@ export function mountCat(
   throat: Throat | null,
   o: ViewOpts,
   /**
-   * audio: the video's sound (a URL or data URI) for SING; without it the song runs silent. perf: the kitten's own motion, performed while singing.
-   * video: the clip without its sound, for VIDEO (needs perf)
+   * routes: where the page lives in the address (the entry file's). audio: the video's sound (a URL or data URI) for Play; without it the song runs silent.
+   * perf: the kitten's own motion, performed while singing. video: the clip without its sound, for the video page (needs perf)
    */
-  opts: { touchScroll?: boolean; onDrawn?: () => void; audio?: string | null; perf?: CatPerformance | null; video?: string | null } = {},
+  opts: { routes: Routes; touchScroll?: boolean; onDrawn?: () => void; audio?: string | null; perf?: CatPerformance | null; video?: string | null },
 ): () => void {
+  const addr = address(opts.routes);
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "A cat in glowing lines. Drag to turn it, scroll or pinch to zoom, double-click to go back to the start.");
   canvas.style.cssText = "display:block;width:100%;height:100%";
   box.append(canvas);
-  // VIDEO: the clip beside the cat, on the song's clock, and the camera following its framing
+  // the video page: the clip beside the cat, on the song's clock, and the camera following its framing
   const videoSrc = throat && opts.perf ? (opts.video ?? null) : null;
   const video = videoSrc ? document.createElement("video") : null;
-  let videoOn = !!video && o.video, videoAsked = false, videoBlob = "";
+  let videoOn = !!video && addr.page === "video", videoAsked = false, videoBlob = "";
   /** the clip fetched whole, so it can be seeked anywhere even where the server ignores byte ranges */
   const loadVideo = () => {
     if (!video || !videoSrc || videoAsked) return;
@@ -219,11 +180,16 @@ export function mountCat(
     box.insertBefore(video, canvas);
     if (videoOn) loadVideo();
   }
-  /** VIDEO on: two equal squares, side by side in a wide box, the video on top in a tall one */
+  const ui = pageControls(box, addr, { pages: !!video, play: throat ? () => setSinging(!singing) : null, hidden: !o.bar });
+  const pad = { top: parseFloat(getComputedStyle(box).paddingTop), bottom: parseFloat(getComputedStyle(box).paddingBottom) };
+  /** the video page: two equal squares, side by side in a wide box, the video on top in a tall one, clear of the controls */
   const place = () => {
     if (!video) return;
     box.style.display = videoOn ? "flex" : "";
     video.style.display = videoOn ? "block" : "none";
+    const room = videoOn ? ui.reserved() : null;
+    box.style.paddingTop = room ? `${Math.max(pad.top, room.top)}px` : "";
+    box.style.paddingBottom = room ? `${Math.max(pad.bottom, room.bottom)}px` : "";
     if (!videoOn) {
       canvas.style.width = canvas.style.height = "100%";
       return;
@@ -261,22 +227,26 @@ export function mountCat(
   for (const g of wire?.groups ?? []) for (const l of g.lines) for (let i = 0; i < l.pts.length; i += 3) if (l.pts[i + 1] > bottom + 1) bounds.expandByPoint(v.fromArray(l.pts, i));
   if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-5, -5, -5), new THREE.Vector3(5, 5, 5));
 
-  const shell = wire ? wireMesh(wire, o.look, bottom, shown) : null;
+  let look = addr.get(COLOR);
+  const shell = wire ? wireMesh(wire, look, bottom, shown) : null;
   if (shell) model.add(shell.group);
   // the front legs: kept out of the framing above, so they never move the camera
-  const legs = wire && opts.perf && shown("paws") ? pawView(opts.perf.paws, o.look, bottom) : null;
+  const legs = wire && opts.perf && shown("paws") ? pawView(opts.perf.paws, look, bottom) : null;
   if (legs) model.add(legs.group);
   const beams = new Beams();
   model.add(beams.group);
   // the throat is seen through the shell, as the head's insides are through its skin
   const inner = throat ? throatView(throat) : null;
-  let throatOn = !!inner && shown("throat");
+  // the switch is the address's `throat`; the tools' `hide`/`only` hide the drawing besides
+  let throatOn = !!inner && addr.get(THROAT);
+  const throatShown = shown("throat");
   if (inner) model.add(inner.group);
   // the song: the throat's pose follows the sound's clock, and eases back to rest when it stops
   const sample = throat ? poseSampler(throat.poses) : null;
   const goal = new Float32Array(throat?.rest.length ?? 0), from = new Float32Array(goal.length);
   let singing = false, easeT = 1;
-  const player = throat ? songPlayer(opts.audio ?? null, throat.poses.frames / throat.poses.fps, () => setSinging(false)) : null;
+  const songLength = throat ? throat.poses.frames / throat.poses.fps : 1;
+  const player = throat ? songPlayer(opts.audio ?? null, songLength, () => setSinging(false)) : null;
   const probe: NonNullable<Window["__catSing"]> = { t: null, clock: "off", audio: player?.audio ?? null, video };
   window.__catSing = probe;
   // the kitten's own performance eases in and out with the throat
@@ -291,7 +261,7 @@ export function mountCat(
   function setSinging(on: boolean) {
     if (!player || !inner) return;
     if (on) {
-      throatOn = true;
+      addr.set(THROAT, true);
       player.start();
       // in the same tap as the sound, so phones let it play
       if (video && videoOn) {
@@ -304,7 +274,7 @@ export function mountCat(
     Object.assign(faceFrom, face);
     Object.assign(pawFrom, paw);
     easeT = 0;
-    bar.show(look, throatOn, singing, videoOn);
+    ui.show(singing);
     wake();
   }
   /** the video on the song's clock: playing while the sound runs, set right when it drifts; otherwise held on the frame of `at` */
@@ -344,8 +314,8 @@ export function mountCat(
     syncVideo(followT);
     probe.t = singing ? t : null;
     probe.clock = player.clock;
+    if (singing && t !== null) ui.progress(t / songLength);
   };
-  let look = o.look;
   const tmp = Array.from({ length: 6 }, () => new THREE.Vector3());
   // the open mouth's hole: shell and feature lines over it fade, so it reads dark
   let holeLoop: Float32Array | null = null, holeK = 0;
@@ -538,7 +508,7 @@ export function mountCat(
   };
   canvas.addEventListener("dblclick", home);
 
-  /** VIDEO: from the front, the head's middle (the head is 10 units wide) where the kitten's is in the video's frame at song time t, at its size */
+  /** the video page: from the front, the head's middle (the head is 10 units wide) where the kitten's is in the video's frame at song time t, at its size */
   const follow = (t: number) => {
     if (!perf) return;
     const m = perf.motion, i = Math.min(m.frames - 1, Math.max(0, Math.floor(t * m.fps + 1e-6))), s = m.place.size[i];
@@ -558,36 +528,25 @@ export function mountCat(
     }
     place();
     fit();
-    bar.show(look, throatOn, singing, videoOn);
-    wake();
   };
-
-  const bar = lookSwitch(
-    box,
-    look,
-    (l) => {
+  // every change of the address, from the controls or Back and Forward, comes through here
+  addr.onChange(() => {
+    const l = addr.get(COLOR);
+    if (l !== look) {
       look = l;
       shell?.setLook(l);
       legs?.setLook(l);
-      bar.show(l, throatOn, singing, videoOn);
-      wake();
-    },
-    inner
-      ? {
-          on: throatOn,
-          toggle: () => {
-            throatOn = !throatOn;
-            // a hidden throat doesn't sing
-            if (!throatOn && singing) setSinging(false);
-            bar.show(look, throatOn, singing, videoOn);
-            wake();
-          },
-          sing: () => setSinging(!singing),
-        }
-      : null,
-    video ? { on: videoOn, toggle: () => setVideo(!videoOn) } : null,
-  );
-  if (!o.bar) bar.style.display = "none";
+    }
+    const th = !!inner && addr.get(THROAT);
+    if (th !== throatOn) {
+      throatOn = th;
+      // a hidden throat doesn't sing
+      if (!th && singing) setSinging(false);
+    }
+    if (video && (addr.page === "video") !== videoOn) setVideo(!videoOn);
+    ui.sync();
+    wake();
+  });
 
   // idle: a slow sway, held while the cat is being turned
   let clock = 0, idle = 1, held = false;
@@ -617,8 +576,8 @@ export function mountCat(
     wasPerforming = performing;
     shellDrawn = legs?.drawn;
     if (inner) {
-      inner.group.visible = throatOn;
-      if (throatOn) inner.draw(eye, 1, performing ? bend : null, legs ? legs.dim : null);
+      inner.group.visible = throatOn && throatShown;
+      if (throatOn && throatShown) inner.draw(eye, 1, performing ? bend : null, legs ? legs.dim : null);
     }
     gl.render(scene, view);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -685,14 +644,15 @@ export function mountCat(
     gl.dispose();
     gl.forceContextLoss();
     canvas.remove();
-    bar.remove();
+    ui.remove();
+    addr.dispose();
     if (video) {
       video.pause();
       video.removeAttribute("src");
       video.load();
       video.remove();
       if (videoBlob) URL.revokeObjectURL(videoBlob);
-      box.style.display = "";
+      box.style.display = box.style.paddingTop = box.style.paddingBottom = "";
     }
   };
 }

@@ -16,7 +16,7 @@ Turns the kitten in the source clip (`$CAT_DATA/video/cat.mp4`) into the page's 
 - `src/cat/sing-track.generated.json`: the throat singing along to the video's sound, as CHIMERA's
   articulation every 1/30 s (see "The throat singing along").
 - `src/cat/throat-poses.generated.json`: the same song as the page draws it without the engine, as
-  blendable poses of the throat's lines (`poses.py`, see "SING on the page").
+  blendable poses of the throat's lines (`poses.py`, see "Play on the page").
 - `src/cat/motion-track.generated.json`, `src/cat/motion-shapes.generated.json`: the kitten's own
   motion and the shapes it is drawn with (see "The kitten's own motion").
 - `src/cat/paws-track.generated.json`: the front paws per frame (see "The paws").
@@ -86,10 +86,10 @@ time, under 6 GB.
 | s4 | `$PY sing_mouth.py` | the kitten's mouth opening per frame, `work/sing/mouth.json` (a curve in m2's sheet) |
 | s5 | `$PY poses.py` | `src/cat/throat-poses.generated.json` from s3's frames and the rest file; prints the blend's error and how far inside the cat every frame stays |
 
-### SING on the page
+### Play on the page
 
-SING plays the video's sound from the start and the throat sings with it; pressed again, or at the
-end, the throat eases back to rest (0.3 s). It turns THROAT on; turning THROAT off stops it.
+Play plays the video's sound from the start and the throat sings with it; Stop, or the end, eases
+the throat back to rest (0.3 s). Play switches the throat on; switching it off stops the song.
 - `src/cat/poses.ts` decodes the pose file: per part of the throat a mean pose plus K offset poses
   with a weight per frame, and the points the blend misses by more than 3 px (at 43 px per unit)
   stored exactly. The pose at a time is linear between frames. The trachea's lowest rings, which
@@ -99,11 +99,11 @@ end, the throat eases back to rest (0.3 s). It turns THROAT on; turning THROAT o
   unsupported.
 - `src/cat/throat.ts` draws any pose; at rest it is `throat.generated.json`'s.
 - The page asks for `/cat-audio.m4a`, which is `public/cat-audio.m4a`. `bundle.ts --audio
-  public/cat-audio.m4a` inlines it in the single file as a data URI; without it SING is silent.
+  public/cat-audio.m4a` inlines it in the single file as a data URI; without it Play is silent.
 - `throat.ts` seats the throat `SEAT` (0.5) units further back than the fit puts it, so the singing
   lips' end stays inside the muzzle. After changing the seat or the head's drawing, rerun 7, s3 and s5.
 - `bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html]`, or `--url
-  https://smoove.tsx.md`, presses SING headless and checks the drawn song time against the audio clock,
+  https://smoove.tsx.md`, presses Play headless and checks the drawn song time against the audio clock,
   the stop, the end and the requests.
 
 `src/cat/sing.ts` reads the track: `articAt` (the articulation at a time) and `teleAt` (the vocal
@@ -138,7 +138,7 @@ The pair reads against the fur by colour (far less saturated); the script's docs
 `src/cat/paws.ts` draws the legs by the shell's recipe (rings at the shell's spacing, four lines
 along each leg, three grooves between the toes, the shell's line style and its fade at the bottom)
 and holds the page's rules:
-- **Rest** (SING off): sitting, the legs down in front of the chest, the paws on the floor.
+- **Rest** (not playing): sitting, the legs down in front of the chest, the paws on the floor.
 - **Raised**: the paws pressed together toes up, the forearms standing under them; a sighting puts
   the toes where the video has them, brought from the head's scale to the paws' depth (the video's
   lens taken as the page's 24°). The forearm swings forwards about the elbow between the two poses.
@@ -152,7 +152,7 @@ features as before.
 
 ## The cat performing, and the video
 
-While SING plays, the cat performs the motion track on the sound's clock, as the throat does, and
+While the song plays, the cat performs the motion track on the sound's clock, as the throat does, and
 eases in and out with it (0.3 s); at rest the page is the same picture as before.
 `src/cat/perform.ts` holds the rules:
 - **Mouth:** the traced mouth blended rest → half → open by the track (extrapolated to 1.05). From
@@ -171,16 +171,17 @@ eases in and out with it (0.3 s); at rest the page is the same picture as before
   neighbours, weighted by their confidence, over up to 6 frames at confidence 0.35 and under. The pose
   is also eased across the video's cuts (σ 1.5 frames).
 
-`song=t` (and `shot.ts --t`) holds the performance at that time too; `bar=0` hides the switch row.
+`song=t` (and `shot.ts --t`) holds the performance at that time too; `bar=0` hides the controls.
 `window.__catAt(t, sway)` draws the cat at song time t now, with the idle sway taken from t.
 
-### VIDEO
+### The page with the video
 
-VIDEO (or `video=1`) shows the clip, `public/cat-video.mp4` (the source remuxed without its sound),
-beside the cat: two equal squares, side by side in a wide window and the clip on top in a tall one.
-The page fetches the clip whole when VIDEO is first on and plays it from a blob URL: the site's
-static assets ignore byte ranges, and without them Chrome can seek the clip only to 0.
-- The sound stays the clock. SING starts the clip in the same tap, muted and inline; while the
+`/video` (`video=1` in the single file, which has no paths) shows the clip, `public/cat-video.mp4`
+(the source remuxed without its sound), beside the cat: two equal squares, side by side in a wide
+window and the clip on top in a tall one, clear of the controls. The page fetches the clip whole
+when it is first shown and plays it from a blob URL: the site's static assets ignore byte ranges,
+and without them Chrome can seek the clip only to 0.
+- The sound stays the clock. Play starts the clip in the same tap, muted and inline; while the
   sound plays the clip is set to the sound's time whenever they drift more than 1.5 frames apart.
   At rest, and when held (`song=`, `__catAt`), it shows the frame of that time, ⌊30 t⌋.
 - The camera follows the clip's framing: from the front, the head's middle placed where the
@@ -196,7 +197,7 @@ static assets ignore byte ranges, and without them Chrome can seek the clip only
 |---|---|---|
 | f1 | `bun tools/cattrace/perform_check.ts` | the bend's least Jacobian determinant in the neck, the throat's margin inside the cat and its clearance, every frame and half frame |
 | f2 | `bun tools/cattrace/render.ts --bundle cat.html --out dir [--frames 0-665] [--yaw …]` | one PNG per video frame at i/30 s through `__catAt`, 540 CSS px at 2x |
-| f3 | `bun tools/cattrace/perform_live.ts --bundle cat.html --out dir` | SING pressed headless; the live page at three song times beside the same times held |
+| f3 | `bun tools/cattrace/perform_live.ts --bundle cat.html --out dir` | Play pressed headless; the live page at three song times beside the same times held |
 | f4 | `$PY final.py …` | `perform-moments.png`, `camera-options.png`, encoded frames against the page, contact sheets |
 | f5 | `sh tools/cattrace/final.sh [--keep]` | all of it, the encodes and `report/final/verify.txt`; deletes the frames unless `--keep` (about 4 minutes) |
 
@@ -224,12 +225,17 @@ animation, GOP 60, the sound copied, `+faststart`. The side by side reads the vi
   checks, renders, sheets and the videos.
 - `shot.ts` headless shots of the page (the dev server, or `--base` another server such as the
   site), of a bundle, and frame times; `bundle.ts` the single file; `sing_check.ts` the headless
-  SING check.
+  Play check; `address_check.ts` drives the controls and checks the address after each step
+  (`--url` a server of `dist/` or the site, `--bundle` the single file).
 
-The page: `pnpm dev` at the repository root, then `http://127.0.0.1:5327/`. URL parameters
-(`src/cat/lines.ts`): `look=cat|blue` (cat by default), `yaw`, `pitch`, `ortho=1`, `zoom`, `ppu`
+The page: `pnpm dev` at the repository root, then `http://127.0.0.1:5327/` and `/video`.
+
+The controls' options (`src/cat/address.ts`, one entry each): `color=blue` (brown by default),
+`throat=0` (on by default). A default is never written; a change replaces the address, a page change
+pushes one, and other parameters are kept as written. The tools' parameters
+(`src/cat/lines.ts`): `yaw`, `pitch`, `ortho=1`, `zoom`, `ppu`
 (ortho px per unit), `at=x,y`, `only=`/`hide=` (groups: `rings`, `verticals`, `meridians`,
 `profile`, `earwire`, `lids`, `ball`, `pupil`, `nose`, `mouth`, `muzzle`, `markings`, `highlights`,
 `whiskers`, `throat`, `paws`), `still=1`, `data=placeholder`, `song=5.77` (the throat and the cat's
-performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no switch row),
-`video=1` (VIDEO on, below). The teeth and the open mouth's bold outline go with the `mouth` group.
+performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no controls). `hide=throat`
+hides the throat's drawing whatever the switch says. The teeth and the open mouth's bold outline go with the `mouth` group.

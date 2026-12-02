@@ -1,18 +1,18 @@
 /**
- * Presses SING on a single-file bundle, or on the site, in headless Chrome (never a window) and
+ * Presses Play on a single-file bundle, or on the site, in headless Chrome (never a window) and
  * checks the throat follows the sound's clock:
  *   bun tools/cattrace/sing_check.ts --bundle cat.html [--silent silent.html] [--video] [--out sync.json]
  *   bun tools/cattrace/sing_check.ts --url https://smoove.tsx.md [--video] [--out sync.json]
  * - samples, over the whole clip, the audio element's currentTime against the song time the page
  *   last drew (in an animation frame right after the page's, and at an arbitrary moment), and the
  *   sound's own progress against the wall clock;
- * - pressing SING twice stops it: the clock is off and the picture is the rest picture again;
+ * - pressing Play, then Stop, stops it: the clock is off and the picture is the rest picture again;
  * - at the end it stops by itself and the picture is the rest picture again;
- * - with the throat hidden, SING turns it on;
+ * - with the throat switched off (`throat=0`), Play switches it on;
  * - `--silent`: a bundle without sound sings on its timer.
- * - `--video` (a bundle made with --video, or the site): with VIDEO on, the video's time and the
- *   frames it shows against the sound's clock over the whole song, every animation frame, and the
- *   video back on its first frame after SING is pressed again and at the end; VIDEO turned on
+ * - `--video` (a bundle made with --video, or the site): on the page with the video, the video's
+ *   time and the frames it shows against the sound's clock over the whole song, every animation
+ *   frame, and the video back on its first frame after Stop and at the end; the video page opened
  *   mid-song joins the sound.
  * Every request is logged; the bundle must make none beyond its own file and data URIs, the site
  * none beyond its own origin.
@@ -54,10 +54,16 @@ const sample = (page: Page, inFrame: boolean) =>
       }),
     inFrame,
   );
-const singButton = (page: Page) => page.locator("button", { hasText: /^sing$/i });
-const pressed = async (page: Page, word: RegExp) => (await page.locator("button", { hasText: word }).getAttribute("aria-pressed")) === "true";
-const canvasShot = (page: Page) => page.locator("#cat canvas").screenshot();
-const same = (a: Buffer, b: Buffer) => a.length === b.length && a.equals(b);
+const singButton = (page: Page) => page.getByRole("button", { name: /^(Play|Stop)$/ });
+/** the button shows Stop while the song plays */
+const stopShown = async (page: Page) => (await singButton(page).getAttribute("aria-label")) === "Stop";
+const throatOn = (page: Page) => page.getByRole("switch", { name: "Throat" }).isChecked();
+/** the page with the video: a path on the site, a parameter in the bundle */
+const videoPage = site ? new URL("/video", site).href : bundle;
+const videoQuery = site ? "still=1" : "still=1&video=1";
+/** the canvas's own pixels, without the controls over it */
+const canvasShot = (page: Page) => page.locator("#cat canvas").evaluate((c) => (c instanceof HTMLCanvasElement ? c.toDataURL() : ""));
+const same = (a: string, b: string) => a !== "" && a === b;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const report: Record<string, unknown> = {};
@@ -90,11 +96,11 @@ try {
   await singButton(page).click();
   await page.waitForTimeout(3000);
   const mid = await sample(page, true);
-  const onWhile = await pressed(page, /^sing$/i);
+  const onWhile = await stopShown(page);
   await singButton(page).click();
   await page.waitForTimeout(800);
   const after = await sample(page, true);
-  report.twice = { whileSinging: mid, singPressedWhileSinging: onWhile, afterSecondPress: after, singPressedAfter: await pressed(page, /^sing$/i), restPictureAgain: same(rest, await canvasShot(page)) };
+  report.twice = { whileSinging: mid, stopShownWhileSinging: onWhile, afterSecondPress: after, stopShownAfter: await stopShown(page), restPictureAgain: same(rest, await canvasShot(page)) };
 
   // ---- the whole clip, until it ends by itself (outside pauses, from the system's media controls, make it longer)
   media.length = 0;
@@ -125,7 +131,7 @@ try {
     soundRateMedian: rates[Math.floor(rates.length / 2)] ?? null,
     soundRateRange: rates.length ? [rates[0], rates[rates.length - 1]] : null,
     atEnd: end,
-    singPressedAtEnd: await pressed(page, /^sing$/i),
+    stopShownAtEnd: await stopShown(page),
     restPictureAtEnd: same(rest, await canvasShot(page)),
   };
 
@@ -173,22 +179,22 @@ try {
   report.handled = { afterDragAndZoom: turned, afterDoubleClick: home, stillFollowing: [turned, home].every((s) => s.clock === "audio" && s.drawn !== null && Math.abs(s.audio - s.drawn) < 0.02) };
   await singButton(page).click();
 
-  // ---- the throat hidden: SING turns it on
-  await open(bundle, "still=1&hide=throat");
-  const throatBefore = await pressed(page, /^throat$/i);
+  // ---- the throat switched off: Play switches it on
+  await open(bundle, "still=1&throat=0");
+  const throatBefore = await throatOn(page);
   await singButton(page).click();
   await page.waitForTimeout(500);
-  report.hiddenThroat = { throatPressedBefore: throatBefore, throatPressedAfterSing: await pressed(page, /^throat$/i), clock: (await sample(page, true)).clock };
+  report.hiddenThroat = { throatOnBefore: throatBefore, throatOnAfterPlay: await throatOn(page), clock: (await sample(page, true)).clock };
   await singButton(page).click();
 
-  // ---- VIDEO on: every animation frame of the song, the video's time against the sound's, and each
-  // frame the video shows against the sound's time then; SING pressed twice and the end both rest it
+  // ---- the page with the video: every animation frame of the song, the video's time against the sound's, and each
+  // frame the video shows against the sound's time then; Stop and the end both rest it
   if (args.includes("--video")) {
     const restVideo = () => page.evaluate(() => {
       const v = window.__catSing?.video;
       return { paused: v?.paused ?? null, time: v?.currentTime ?? null };
     });
-    await open(bundle, "still=1&video=1");
+    await open(videoPage, videoQuery);
     await singButton(page).click();
     await page.waitForTimeout(3000);
     await singButton(page).click();
@@ -221,12 +227,12 @@ try {
         }),
     );
     await page.waitForTimeout(500);
-    const atEnd = await restVideo(), singPressedAtEnd = await pressed(page, /^sing$/i);
-    // VIDEO switched on mid-song: the clip joins the sound
+    const atEnd = await restVideo(), stopShownAtEnd = await stopShown(page);
+    // the video page opened mid-song: the clip joins the sound
     await open(bundle, "still=1");
     await singButton(page).click();
     await page.waitForTimeout(4000);
-    await page.locator("button", { hasText: /^video$/i }).click();
+    await page.getByRole("link", { name: "With the video" }).click();
     await page.waitForTimeout(2000);
     const joined = await page.evaluate(() => {
       const s = window.__catSing;
@@ -244,7 +250,7 @@ try {
       shownFrameMinusSound: ms(run.shown),
       seeksAtSoundTimes: run.seeks,
       atEnd,
-      singPressedAtEnd,
+      stopShownAtEnd,
       joinedMidSong: { ...joined, gapMs: Math.round(1000 * (joined.video - joined.sound)) },
     };
   }

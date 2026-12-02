@@ -17,7 +17,7 @@ PY=${PY:-python3}
 export PYTHONDONTWRITEBYTECODE=1
 # the camera: a slight turn to the viewer's left, so the face and the throat both read, and the
 # head's big turn (nose to the viewer's left) comes towards it; all renders here in the blue look
-CAM="--yaw -20 --pitch 6 --zoom 1.8 --at 0,-2.0 --look blue"
+CAM="--yaw -20 --pitch 6 --zoom 1.8 --at 0,-2.0 --color blue"
 # H.264 for X: high profile, yuv420p, AAC copied, moov first. CRF 12 keeps the thin lines clean (RESULT.md)
 X264="-c:v libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -preset slow -crf 12 -tune animation -g 60 -bf 2 -movflags +faststart"
 mkdir -p "$R" "$W"
@@ -29,14 +29,14 @@ bun tools/cattrace/perform_check.ts --out "$W/perform-check.json" | tee "$R/perf
 
 # the 16 moments, from the front, throat hidden, no sway: the face and the pose against the video
 M=$(cd tools/cattrace && "$PY" final.py --moments)
-bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/moments" --name m --frames "$M" --yaw 0 --pitch 0 --zoom 2.4 --at 0,-0.8 --look blue --hide throat --sway 0 --size 400 --scale 1
+bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/moments" --name m --frames "$M" --yaw 0 --pitch 0 --zoom 2.4 --at 0,-0.8 --color blue --hide throat --sway 0 --size 400 --scale 1
 (cd tools/cattrace && "$PY" final.py perform "$W/moments")
 
 # the cameras tried, at six song moments
 C=26,129,236,468,564,593
-bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/cam" --name front- --frames $C --yaw 0 --pitch 0 --zoom 1.8 --at 0,-2.0 --look blue --size 540 --scale 1
+bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/cam" --name front- --frames $C --yaw 0 --pitch 0 --zoom 1.8 --at 0,-2.0 --color blue --size 540 --scale 1
 bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/cam" --name slight- --frames $C $CAM --size 540 --scale 1
-bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/cam" --name tq- --frames $C --yaw -38 --pitch 10 --zoom 1.8 --at 0,-2.0 --look blue --size 540 --scale 1
+bun tools/cattrace/render.ts --bundle "$R/cat.html" --out "$W/cam" --name tq- --frames $C --yaw -38 --pitch 10 --zoom 1.8 --at 0,-2.0 --color blue --size 540 --scale 1
 (cd tools/cattrace && "$PY" final.py cameras "$W/cam" "front:yaw 0 pitch 0,slight:yaw -20 pitch 6 (chosen),tq:yaw -38 pitch 10" $C)
 
 # every frame, 540 CSS px at 2x = 1080 px
@@ -86,7 +86,7 @@ for f in sys.argv[2].split(','):
 } | tee "$R/verify.txt"
 (cd tools/cattrace && "$PY" final.py sheet "$R/cat-sing.mp4" "$R/final-sheet.png" && "$PY" final.py sheet "$R/cat-sing-side-by-side.mp4" "$R/final-sheet-side-by-side.png")
 
-# SING pressed on the bundle: the live page at three song times, over the same times held still
+# Play pressed on the bundle: the live page at three song times, over the same times held still
 bun tools/cattrace/perform_live.ts --bundle "$R/cat.html" --out "$W/live" | tee "$R/live.txt"
 ffmpeg -v error -y -i "$W/live/live-4.3.png" -i "$W/live/live-7.87.png" -i "$W/live/live-18.8.png" -i "$W/live/held-4.3.png" -i "$W/live/held-7.87.png" -i "$W/live/held-18.8.png" \
   -filter_complex "[0][1][2]hstack=3[a];[3][4][5]hstack=3[b];[a][b]vstack" "$R/live-sing.png"
