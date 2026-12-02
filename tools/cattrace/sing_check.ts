@@ -12,7 +12,8 @@
  * - `--silent`: a bundle without sound sings on its timer.
  * - `--video` (a bundle made with --video, or the site): with VIDEO on, the video's time and the
  *   frames it shows against the sound's clock over the whole song, every animation frame, and the
- *   video back on its first frame after SING is pressed again and at the end.
+ *   video back on its first frame after SING is pressed again and at the end; VIDEO turned on
+ *   mid-song joins the sound.
  * Every request is logged; the bundle must make none beyond its own file and data URIs, the site
  * none beyond its own origin.
  */
@@ -220,6 +221,18 @@ try {
         }),
     );
     await page.waitForTimeout(500);
+    const atEnd = await restVideo(), singPressedAtEnd = await pressed(page, /^sing$/i);
+    // VIDEO switched on mid-song: the clip joins the sound
+    await open(bundle, "still=1");
+    await singButton(page).click();
+    await page.waitForTimeout(4000);
+    await page.locator("button", { hasText: /^video$/i }).click();
+    await page.waitForTimeout(2000);
+    const joined = await page.evaluate(() => {
+      const s = window.__catSing;
+      return { sound: s?.audio?.currentTime ?? NaN, video: s?.video?.currentTime ?? NaN, paused: s?.video?.paused ?? null };
+    });
+    await singButton(page).click();
     const ms = (x: [number, number][]) => {
       const q = x.map(([, g]) => g).sort((p, r) => p - r), at = (f: number) => Math.round(1000 * (q[Math.floor(f * (q.length - 1))] ?? NaN));
       const worst = x.reduce((w, p) => (Math.abs(p[1]) > Math.abs(w[1]) ? p : w), [NaN, 0]);
@@ -230,8 +243,9 @@ try {
       timeMinusSound: ms(run.gaps),
       shownFrameMinusSound: ms(run.shown),
       seeksAtSoundTimes: run.seeks,
-      atEnd: await restVideo(),
-      singPressedAtEnd: await pressed(page, /^sing$/i),
+      atEnd,
+      singPressedAtEnd,
+      joinedMidSong: { ...joined, gapMs: Math.round(1000 * (joined.video - joined.sound)) },
     };
   }
 

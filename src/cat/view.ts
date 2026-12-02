@@ -195,17 +195,29 @@ export function mountCat(
   canvas.style.cssText = "display:block;width:100%;height:100%";
   box.append(canvas);
   // VIDEO: the clip beside the cat, on the song's clock, and the camera following its framing
-  const video = throat && opts.perf && opts.video ? document.createElement("video") : null;
-  let videoOn = !!video && o.video;
-  if (video && opts.video) {
+  const videoSrc = throat && opts.perf ? (opts.video ?? null) : null;
+  const video = videoSrc ? document.createElement("video") : null;
+  let videoOn = !!video && o.video, videoAsked = false, videoBlob = "";
+  /** the clip fetched whole, so it can be seeked anywhere even where the server ignores byte ranges */
+  const loadVideo = () => {
+    if (!video || !videoSrc || videoAsked) return;
+    videoAsked = true;
+    fetch(videoSrc)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => (video.src = videoBlob = URL.createObjectURL(b)))
+      .catch(() => (video.src = videoSrc));
+  };
+  if (video) {
     video.muted = video.defaultMuted = true;
     video.playsInline = true;
-    video.preload = videoOn ? "auto" : "none";
-    video.src = opts.video;
+    video.preload = "auto";
+    // set to its time once it can show a frame
+    video.addEventListener("loadeddata", () => wake());
     video.style.cssText = "display:none;flex:none;background:#000";
     canvas.style.flex = "none";
     box.style.alignItems = box.style.justifyContent = "center";
     box.insertBefore(video, canvas);
+    if (videoOn) loadVideo();
   }
   /** VIDEO on: two equal squares, side by side in a wide box, the video on top in a tall one */
   const place = () => {
@@ -539,8 +551,8 @@ export function mountCat(
     if (!video) return;
     videoOn = on;
     controls.enabled = !on;
-    video.preload = "auto";
-    if (!on) {
+    if (on) loadVideo();
+    else {
       video.pause();
       home();
     }
@@ -679,6 +691,7 @@ export function mountCat(
       video.removeAttribute("src");
       video.load();
       video.remove();
+      if (videoBlob) URL.revokeObjectURL(videoBlob);
       box.style.display = "";
     }
   };

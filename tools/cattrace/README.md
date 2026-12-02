@@ -178,6 +178,8 @@ eases in and out with it (0.3 s); at rest the page is the same picture as before
 
 VIDEO (or `video=1`) shows the clip, `public/cat-video.mp4` (the source remuxed without its sound),
 beside the cat: two equal squares, side by side in a wide window and the clip on top in a tall one.
+The page fetches the clip whole when VIDEO is first on and plays it from a blob URL: the site's
+static assets ignore byte ranges, and without them Chrome can seek the clip only to 0.
 - The sound stays the clock. SING starts the clip in the same tap, muted and inline; while the
   sound plays the clip is set to the sound's time whenever they drift more than 1.5 frames apart.
   At rest, and when held (`song=`, `__catAt`), it shows the frame of that time, ⌊30 t⌋.
