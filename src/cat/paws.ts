@@ -45,6 +45,8 @@ const PAW_Z = 6.2;
 const LENS = 5 / Math.tan(THREE.MathUtils.degToRad(12));
 /** units: an unseen paw's toes stay this far under the frame's lower edge */
 const UNDER = 0.6;
+/** the raised paws' brightness, as a fur tone: the palest, so they stand out from the rings behind */
+const RAISED_TONE = 1;
 /** frames: the ease over the measured tip and over the rules' changes, so nothing pops */
 const EASE = 2;
 
@@ -376,7 +378,7 @@ export function pawView(track: PawTrack, look: Look, bottom: number): PawView {
           const x = arc[i], y = line[3 * i + 1];
           // the forearm and paw take the paws' own colour as they rise
           const g = p.r * smooth(leg.sE, leg.sW, x);
-          if (one.tone) one.tone[0] = fur.tone + (pad.tone - fur.tone) * g;
+          if (one.tone) one.tone[0] = fur.tone + (RAISED_TONE - fur.tone) * g;
           if (one.rgb) for (let k = 0; k < 3; k++) one.rgb[k] = fur.rgb[k] + (pad.rgb[k] - fur.rgb[k]) * g;
           const fade = smooth(INTO[0], INTO[1], x) * smooth(bottom, bottom + FADE, y);
           const tmp = colOne;
