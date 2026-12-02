@@ -5,7 +5,8 @@ https://smoove.tsx.md
 A kitten from a short meme clip, traced into a wireframe of glowing lines, with the vocal tract of
 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth), a voice synthesiser, drawn inside it.
 Press SING: the clip's 22 seconds of sound play, the throat sings along as CHIMERA's would, and the
-cat performs the kitten's mouth, eyes and head. Drag to turn it, scroll to zoom.
+cat performs the kitten's mouth, eyes and head. Drag to turn it, scroll to zoom. VIDEO (or `?video=1`)
+shows the clip beside the cat, and the cat framed as the clip frames the kitten.
 
 The page needs no engine. Everything it draws comes from data files in `src/cat/`, made once by the
 tools in `tools/cattrace/`.
@@ -17,7 +18,7 @@ Needs pnpm.
 ```sh
 pnpm install
 pnpm dev          # http://127.0.0.1:5327/
-pnpm run build    # writes dist/: the page and its sound
+pnpm run build    # writes dist/: the page, its sound and the clip
 ```
 
 ## Make the data again

@@ -38,6 +38,11 @@ export interface Motion {
   frames: number;
   /** per channel, per frame, after the rules below */
   track: Record<Channel, Float32Array>;
+  /**
+   * per frame, where the head's middle is in the video (x, y down, as shares of the frame) and its
+   * width over the frame's, averaged within the shot over ±2 frames (the width over ±3)
+   */
+  place: { x: Float32Array; y: Float32Array; size: Float32Array };
 }
 
 /**
@@ -109,7 +114,18 @@ export function parseMotion(x: unknown): Motion {
     return k === "yaw" || k === "pitch" || k === "roll" ? ease(Array.from(out), v.map(() => 1), () => CUT_EASE, () => true) : out;
   };
   const track = { mouth: channel("mouth"), eyeL: channel("eyeL"), eyeR: channel("eyeR"), yaw: channel("yaw"), pitch: channel("pitch"), roll: channel("roll") };
-  return { fps: x.fps, frames: n, track };
+  const mean = (v: number[], r: number) =>
+    Float32Array.from(v, (_, i) => {
+      let sum = 0, k = 0;
+      for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) {
+        if (!sameShot(i, j)) continue;
+        sum += v[j];
+        k++;
+      }
+      return sum / k;
+    });
+  const place = { x: mean(field("x"), 2), y: mean(field("y"), 2), size: mean(field("size"), 3) };
+  return { fps: x.fps, frames: n, track, place };
 }
 
 /** the performance at song time t (s), linear between frames, into out (with on = 1) */

@@ -174,6 +174,24 @@ eases in and out with it (0.3 s); at rest the page is the same picture as before
 `song=t` (and `shot.ts --t`) holds the performance at that time too; `bar=0` hides the switch row.
 `window.__catAt(t, sway)` draws the cat at song time t now, with the idle sway taken from t.
 
+### VIDEO
+
+VIDEO (or `video=1`) shows the clip, `public/cat-video.mp4` (the source remuxed without its sound),
+beside the cat: two equal squares, side by side in a wide window and the clip on top in a tall one.
+The page fetches the clip whole when VIDEO is first on and plays it from a blob URL: the site's
+static assets ignore byte ranges, and without them Chrome can seek the clip only to 0.
+- The sound stays the clock. SING starts the clip in the same tap, muted and inline; while the
+  sound plays the clip is set to the sound's time whenever they drift more than 1.5 frames apart.
+  At rest, and when held (`song=`, `__catAt`), it shows the frame of that time, ⌊30 t⌋.
+- The camera follows the clip's framing: from the front, the head's middle placed where the
+  track's `x`, `y` put the kitten's and the head as wide as its `size`, the frame of ⌊30 t⌋, and at
+  rest the first frame's. `x` and `y` are averaged over ±2 frames and `size` over ±3, within the shot
+  (`perform.ts`, `place`). Dragging and zooming do nothing while it follows.
+- `shot.ts --video 1` waits for the clip's frame before shooting; `bundle.ts --video
+  public/cat-video.mp4` inlines it; `render.ts --video 1` renders the cat's square as followed;
+  `sing_check.ts --video` measures the clip's time and the frames it shows against the sound's
+  clock, every animation frame of the song.
+
 | step | command | output |
 |---|---|---|
 | f1 | `bun tools/cattrace/perform_check.ts` | the bend's least Jacobian determinant in the neck, the throat's margin inside the cat and its clearance, every frame and half frame |
@@ -209,9 +227,9 @@ animation, GOP 60, the sound copied, `+faststart`. The side by side reads the vi
   SING check.
 
 The page: `pnpm dev` at the repository root, then `http://127.0.0.1:5327/`. URL parameters
-(`src/cat/lines.ts`): `look=blue|cat` (blue by default), `yaw`, `pitch`, `ortho=1`, `zoom`, `ppu`
+(`src/cat/lines.ts`): `look=cat|blue` (cat by default), `yaw`, `pitch`, `ortho=1`, `zoom`, `ppu`
 (ortho px per unit), `at=x,y`, `only=`/`hide=` (groups: `rings`, `verticals`, `meridians`,
 `profile`, `earwire`, `lids`, `ball`, `pupil`, `nose`, `mouth`, `muzzle`, `markings`, `highlights`,
 `whiskers`, `throat`, `paws`), `still=1`, `data=placeholder`, `song=5.77` (the throat and the cat's
-performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no switch row). The
-teeth and the open mouth's bold outline go with the `mouth` group.
+performance held at that time of the song, silent; `shot.ts --t`), `bar=0` (no switch row),
+`video=1` (VIDEO on, below). The teeth and the open mouth's bold outline go with the `mouth` group.

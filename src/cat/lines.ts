@@ -17,8 +17,8 @@ declare global {
     /** set once the cat is drawn (with `still=1`, for screenshots) */
     __catReady?: boolean;
     /** for headless checks: the song time the throat was last drawn at (null: not singing), its clock and the sound */
-    __catSing?: { t: number | null; clock: string; audio: HTMLAudioElement | null };
-    /** for headless renders: draws the cat at this song time (s) now, performing, with the sway taken from the time (or none) */
+    __catSing?: { t: number | null; clock: string; audio: HTMLAudioElement | null; video: HTMLVideoElement | null };
+    /** for headless renders: draws the cat at this song time (s) now, performing, with the sway taken from the time (or none); with VIDEO on the video shows that frame */
     __catAt?: (t: number, sway?: boolean) => void;
   }
 }
@@ -160,6 +160,8 @@ export interface ViewOpts {
   song: number | null;
   /** show the switch row (bar=0 hides it, for renders) */
   bar: boolean;
+  /** the video beside the cat, the camera following its framing */
+  video: boolean;
 }
 
 export function viewOpts(search: string): ViewOpts {
@@ -172,7 +174,7 @@ export function viewOpts(search: string): ViewOpts {
   const flag = (k: string) => q.has(k) && q.get(k) !== "0";
   const at = (q.get("at") ?? "").split(",").filter(Boolean).map(Number);
   return {
-    look: q.get("look") === "cat" ? "cat" : "blue",
+    look: q.get("look") === "blue" ? "blue" : "cat",
     // by default a little turned and from a little above, so the cat reads as round at once
     yaw: num("yaw", 18),
     pitch: num("pitch", 6),
@@ -185,5 +187,6 @@ export function viewOpts(search: string): ViewOpts {
     still: flag("still"),
     song: q.get("song") ? Math.max(0, num("song", 0)) : null,
     bar: q.get("bar") !== "0",
+    video: flag("video"),
   };
 }

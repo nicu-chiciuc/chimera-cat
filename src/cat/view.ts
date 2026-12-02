@@ -6,7 +6,8 @@
  * line, and the features are their own groups, each in its own style; CHIMERA's throat
  * (throat.ts) shows through, and SING plays the video's sound while it sings along (player.ts,
  * poses.ts) and the cat performs the kitten's own mouth, eyes and head (perform.ts). Drag to turn, wheel or pinch to zoom, right-drag to pan, double-click to go back to
- * the start.
+ * the start. VIDEO shows the clip beside the cat on the sound's clock, and the camera frames the cat
+ * as the clip frames the kitten.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -86,6 +87,8 @@ const TEETH_FROM = 0.35, TEETH_FULL = 0.55;
 const GLINT_SHUT = 0.25, GLINT_OPEN = 0.5;
 /** the slow idle sway: radians and its rate (rad/s) */
 const SWAY = 0.05, SWAY_RATE = 0.5;
+/** VIDEO: frames the playing video may drift from the sound before it is set right */
+const DRIFT = 1.5;
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const rad = THREE.MathUtils.degToRad;
@@ -94,13 +97,14 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** the look switch's two words, and when there is a throat its on/off word and the song's, in the box's top-right corner */
+/** the look switch's two words, and when there is a throat its on/off word and the song's, and the video's, in the box's top-right corner */
 function lookSwitch(
   box: HTMLElement,
   look: Look,
   onPick: (l: Look) => void,
   throat: { on: boolean; toggle: () => void; sing: () => void } | null,
-): HTMLElement & { show: (l: Look, throatOn: boolean, singing: boolean) => void } {
+  video: { on: boolean; toggle: () => void } | null,
+): HTMLElement & { show: (l: Look, throatOn: boolean, singing: boolean, videoOn: boolean) => void } {
   if (getComputedStyle(box).position === "static") box.style.position = "relative";
   const bar = document.createElement("div");
   bar.style.cssText = "position:absolute;top:10px;right:12px;display:flex;gap:2px;z-index:1";
@@ -118,16 +122,19 @@ function lookSwitch(
   const throatButton = throat ? word("throat", throat.toggle) : null;
   if (throatButton) throatButton.style.marginLeft = "10px";
   const singButton = throat ? word("sing", throat.sing) : null;
+  const videoButton = video ? word("video", video.toggle) : null;
+  if (videoButton) videoButton.style.marginLeft = "10px";
   const mark = (b: HTMLButtonElement, on: boolean) => {
     b.setAttribute("aria-pressed", String(on));
     b.style.color = on ? V.blue : V.blueDim;
   };
-  const show = (cur: Look, throatOn: boolean, singing: boolean) => {
+  const show = (cur: Look, throatOn: boolean, singing: boolean, videoOn: boolean) => {
     for (const { l, b } of buttons) mark(b, l === cur);
     if (throatButton) mark(throatButton, throatOn);
     if (singButton) mark(singButton, singing);
+    if (videoButton) mark(videoButton, videoOn);
   };
-  show(look, throat?.on ?? false, false);
+  show(look, throat?.on ?? false, false, video?.on ?? false);
   box.append(bar);
   return Object.assign(bar, { show });
 }
@@ -176,14 +183,59 @@ export function mountCat(
   wire: CatWire | null,
   throat: Throat | null,
   o: ViewOpts,
-  /** audio: the video's sound (a URL or data URI) for SING; without it the song runs silent. perf: the kitten's own motion, performed while singing */
-  opts: { touchScroll?: boolean; onDrawn?: () => void; audio?: string | null; perf?: CatPerformance | null } = {},
+  /**
+   * audio: the video's sound (a URL or data URI) for SING; without it the song runs silent. perf: the kitten's own motion, performed while singing.
+   * video: the clip without its sound, for VIDEO (needs perf)
+   */
+  opts: { touchScroll?: boolean; onDrawn?: () => void; audio?: string | null; perf?: CatPerformance | null; video?: string | null } = {},
 ): () => void {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "A cat in glowing lines. Drag to turn it, scroll or pinch to zoom, double-click to go back to the start.");
   canvas.style.cssText = "display:block;width:100%;height:100%";
   box.append(canvas);
+  // VIDEO: the clip beside the cat, on the song's clock, and the camera following its framing
+  const videoSrc = throat && opts.perf ? (opts.video ?? null) : null;
+  const video = videoSrc ? document.createElement("video") : null;
+  let videoOn = !!video && o.video, videoAsked = false, videoBlob = "";
+  /** the clip fetched whole, so it can be seeked anywhere even where the server ignores byte ranges */
+  const loadVideo = () => {
+    if (!video || !videoSrc || videoAsked) return;
+    videoAsked = true;
+    fetch(videoSrc)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => (video.src = videoBlob = URL.createObjectURL(b)))
+      .catch(() => (video.src = videoSrc));
+  };
+  if (video) {
+    video.muted = video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    // set to its time once it can show a frame
+    video.addEventListener("loadeddata", () => wake());
+    video.style.cssText = "display:none;flex:none;background:#000";
+    canvas.style.flex = "none";
+    box.style.alignItems = box.style.justifyContent = "center";
+    box.insertBefore(video, canvas);
+    if (videoOn) loadVideo();
+  }
+  /** VIDEO on: two equal squares, side by side in a wide box, the video on top in a tall one */
+  const place = () => {
+    if (!video) return;
+    box.style.display = videoOn ? "flex" : "";
+    video.style.display = videoOn ? "block" : "none";
+    if (!videoOn) {
+      canvas.style.width = canvas.style.height = "100%";
+      return;
+    }
+    const cs = getComputedStyle(box);
+    const bw = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const bh = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const wide = bw > bh, s = Math.floor(wide ? Math.min(bw / 2, bh) : Math.min(bw, bh / 2));
+    box.style.flexDirection = wide ? "row" : "column";
+    for (const el of [video, canvas]) el.style.width = el.style.height = `${s}px`;
+  };
+  place();
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2D canvas");
   const glCanvas = document.createElement("canvas");
@@ -225,7 +277,7 @@ export function mountCat(
   const goal = new Float32Array(throat?.rest.length ?? 0), from = new Float32Array(goal.length);
   let singing = false, easeT = 1;
   const player = throat ? songPlayer(opts.audio ?? null, throat.poses.frames / throat.poses.fps, () => setSinging(false)) : null;
-  const probe: NonNullable<Window["__catSing"]> = { t: null, clock: "off", audio: player?.audio ?? null };
+  const probe: NonNullable<Window["__catSing"]> = { t: null, clock: "off", audio: player?.audio ?? null, video };
   window.__catSing = probe;
   // the kitten's own performance eases in and out with the throat
   const perf = throat ? (opts.perf ?? null) : null;
@@ -234,20 +286,38 @@ export function mountCat(
   const bend = new Bend();
   /** the song time a headless render holds (window.__catAt), over the clock and `song=` */
   let renderT: number | null = null;
+  /** the song time the camera follows the video's framing at */
+  let followT = 0;
   function setSinging(on: boolean) {
     if (!player || !inner) return;
     if (on) {
       throatOn = true;
       player.start();
+      // in the same tap as the sound, so phones let it play
+      if (video && videoOn) {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      }
     } else player.stop();
     singing = on;
     from.set(inner.pose);
     Object.assign(faceFrom, face);
     Object.assign(pawFrom, paw);
     easeT = 0;
-    bar.show(look, throatOn, singing);
+    bar.show(look, throatOn, singing, videoOn);
     wake();
   }
+  /** the video on the song's clock: playing while the sound runs, set right when it drifts; otherwise held on the frame of `at` */
+  const syncVideo = (at: number) => {
+    if (!video || !videoOn || !perf || !player) return;
+    const live = singing && renderT === null;
+    if (live && player.clock === "wait") return;
+    const run = live && (player.clock === "timer" || player.audio?.paused === false);
+    if (run && video.paused && !video.ended) video.play().catch(() => {});
+    if (!run && !video.paused) video.pause();
+    const fps = perf.motion.fps, want = run ? at : (Math.floor(at * fps + 1e-6) + 0.5) / fps;
+    if (!video.seeking && Math.abs(video.currentTime - want) > (run ? DRIFT : 0.4) / fps) video.currentTime = want;
+  };
   const stepPose = (dt: number) => {
     if (!inner || !throat || !sample || !player) return;
     const t = singing ? player.time() : null;
@@ -270,6 +340,8 @@ export function mountCat(
       Object.assign(paw, pawGoal);
     }
     bend.set(face);
+    followT = at ?? 0;
+    syncVideo(followT);
     probe.t = singing ? t : null;
     probe.clock = player.clock;
   };
@@ -387,6 +459,7 @@ export function mountCat(
   controls.zoomSpeed = 0.8;
   controls.screenSpacePanning = true;
   controls.target.copy(target);
+  controls.enabled = !videoOn;
   // a page in a scrolling frame: vertical swipes scroll it, sideways ones turn the cat
   if (opts.touchScroll) canvas.style.touchAction = "pan-y";
 
@@ -465,6 +538,30 @@ export function mountCat(
   };
   canvas.addEventListener("dblclick", home);
 
+  /** VIDEO: from the front, the head's middle (the head is 10 units wide) where the kitten's is in the video's frame at song time t, at its size */
+  const follow = (t: number) => {
+    if (!perf) return;
+    const m = perf.motion, i = Math.min(m.frames - 1, Math.max(0, Math.floor(t * m.fps + 1e-6))), s = m.place.size[i];
+    const x = ((0.5 - m.place.x[i]) * 10) / s, y = ((m.place.y[i] - 0.5) * 10) / s;
+    controls.target.set(x, y, target.z);
+    persp.position.set(x, y, 5 / (s * Math.tan(rad(FOV / 2))));
+    persp.lookAt(controls.target);
+  };
+  const setVideo = (on: boolean) => {
+    if (!video) return;
+    videoOn = on;
+    controls.enabled = !on;
+    if (on) loadVideo();
+    else {
+      video.pause();
+      home();
+    }
+    place();
+    fit();
+    bar.show(look, throatOn, singing, videoOn);
+    wake();
+  };
+
   const bar = lookSwitch(
     box,
     look,
@@ -472,7 +569,7 @@ export function mountCat(
       look = l;
       shell?.setLook(l);
       legs?.setLook(l);
-      bar.show(l, throatOn, singing);
+      bar.show(l, throatOn, singing, videoOn);
       wake();
     },
     inner
@@ -482,12 +579,13 @@ export function mountCat(
             throatOn = !throatOn;
             // a hidden throat doesn't sing
             if (!throatOn && singing) setSinging(false);
-            bar.show(look, throatOn, singing);
+            bar.show(look, throatOn, singing, videoOn);
             wake();
           },
           sing: () => setSinging(!singing),
         }
       : null,
+    video ? { on: videoOn, toggle: () => setVideo(!videoOn) } : null,
   );
   if (!o.bar) bar.style.display = "none";
 
@@ -500,16 +598,18 @@ export function mountCat(
   controls.addEventListener("end", () => (held = false));
 
   const draw = () => {
-    const dist = camera.position.distanceTo(controls.target);
+    if (videoOn) follow(followT);
+    const view = videoOn ? persp : camera;
+    const dist = view.position.distanceTo(controls.target);
     fog.near = dist - FOG_NEAR;
     fog.far = fog.near + FOG_NEAR + FOG_FAR;
     model.updateMatrixWorld();
-    model.worldToLocal(eye.copy(camera.position));
+    model.worldToLocal(eye.copy(view.position));
     const performing = !!perf && face.on > 0;
     // seen from the side: the eye's direction across the head (the midline section faces x, turned with the head)
     headX.set(1, 0, 0);
     if (performing) headX.applyQuaternion(bend.q);
-    const side = smooth(0.25, 0.8, Math.abs(toCam.copy(eye).sub(target).normalize().dot(headX)));
+    const side = smooth(0.25, 0.8, Math.abs(toCam.copy(eye).sub(videoOn ? controls.target : target).normalize().dot(headX)));
     legs?.draw(paw);
     drawLines(eye, side);
     // at rest the cover holds, so the shell is only redone when something moved
@@ -520,7 +620,7 @@ export function mountCat(
       inner.group.visible = throatOn;
       if (throatOn) inner.draw(eye, 1, performing ? bend : null, legs ? legs.dim : null);
     }
-    gl.render(scene, camera);
+    gl.render(scene, view);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000";
@@ -536,7 +636,8 @@ export function mountCat(
     last = now;
     stepTween(dt);
     stepPose(dt);
-    const moved = controls.update(dt);
+    // following the video, the camera is set in draw
+    const moved = !videoOn && controls.update(dt);
     if (!o.still) {
       clock += dt;
       idle = held ? Math.max(0, idle - dt * 2) : Math.min(1, idle + dt * 0.4);
@@ -561,10 +662,12 @@ export function mountCat(
     draw();
   };
   const ro = new ResizeObserver(() => {
+    place();
     fit();
     wake();
   });
   ro.observe(canvas);
+  if (video) ro.observe(box);
   wake();
 
   return () => {
@@ -583,5 +686,13 @@ export function mountCat(
     gl.forceContextLoss();
     canvas.remove();
     bar.remove();
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      video.remove();
+      if (videoBlob) URL.revokeObjectURL(videoBlob);
+      box.style.display = "";
+    }
   };
 }

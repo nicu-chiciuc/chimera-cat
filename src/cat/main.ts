@@ -2,7 +2,7 @@
  * index.html: the traced cat on CHIMERA's screen. Shows the wireframe in src/cat/cat-wire.json with
  * the traced features in src/cat/cat-lines.json, or the placeholder lines with `data=placeholder`
  * or while the cat's files are missing. URL parameters: `viewOpts` in lines.ts. SING plays
- * /cat-audio.m4a (public/); without it the throat sings silently.
+ * /cat-audio.m4a (public/); without it the throat sings silently. VIDEO shows /cat-video.mp4.
  */
 import { parseCatLines, parseCatWire, viewOpts } from "./lines.ts";
 import { mountCat } from "./view.ts";
@@ -29,4 +29,4 @@ const wire = loadWire ? parseCatWire(await loadWire()) : null;
 // the throat is fitted to the traced cat, so it comes with the wireframe
 const throat = wire ? parseThroat(throatFile, parsePoses(posesFile)) : null;
 const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile), paws: parsePaws(pawsFile, motionFile) } : null;
-mountCat(box, parseCatLines(await load()), wire, throat, viewOpts(location.search), { audio: "/cat-audio.m4a", perf, onDrawn: () => (window.__catReady = true) });
+mountCat(box, parseCatLines(await load()), wire, throat, viewOpts(location.search), { audio: "/cat-audio.m4a", video: "/cat-video.mp4", perf, onDrawn: () => (window.__catReady = true) });

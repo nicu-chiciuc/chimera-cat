@@ -4,7 +4,8 @@
  *   bun tools/cattrace/shot.ts --data placeholder --size 960 --out front.png --yaw 30 --out turn.png
  * Options: --yaw/--pitch degrees, --ortho [0|1], --zoom, --ppu px-per-unit (ortho), --at x,y,
  * --look cat|blue, --only eyes,nose, --hide rings, --data placeholder, --size 960 or 960x540,
- * --t 5.77 the throat held at that time of the song, silent (--t "" back to rest).
+ * --t 5.77 the throat held at that time of the song, silent (--t "" back to rest), --video 1 the
+ * video beside the cat (shot once the video shows its frame).
  * --fps N (before an --out): after that shot, frame times of the moving page with the CPU slowed N times.
  * The single-file bundle instead: --bundle cat.html --width 728 --out bundle.png (--page goes
  * back to the page). --path cat.html shoots another page of the server.
@@ -55,6 +56,7 @@ function parse(argv: string[]): Shot[] {
       case "--at":
       case "--ppu":
       case "--view":
+      case "--video":
         q.set(a.slice(2), next());
         break;
       case "--path":
@@ -168,6 +170,12 @@ async function take(page: Page, s: Shot, errors: string[]): Promise<void> {
   await page.setViewportSize({ width: s.width, height: s.bundle ? 640 : s.height });
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => window.__catReady === true, null, { timeout: 30_000 });
+  if (new URLSearchParams(s.query).get("video") === "1") {
+    await page.waitForFunction(() => {
+      const v = window.__catSing?.video;
+      return !!v && v.readyState >= 2 && !v.seeking;
+    }, null, { timeout: 30_000 });
+  }
   // the glow is drawn in the same frame; one more frame lets the compositor show it
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   mkdirSync(dirname(s.out), { recursive: true });
