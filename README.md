@@ -8,6 +8,9 @@ Press Play: the clip's 22 seconds of sound play, the throat sings along as CHIME
 cat performs the kitten's mouth, eyes and head. Drag to turn it, scroll to zoom. The second page,
 `/video`, shows the clip beside the cat, and the cat framed as the clip frames the kitten.
 
+The same as videos, side by side and stacked:
+[releases/tag/videos](https://github.com/nicu-chiciuc/chimera-cat/releases/tag/videos).
+
 The address holds what is on screen: the page (`/` or `/video`), `color=blue` (brown by default) and
 `throat=0` (on by default). Defaults are never written.
 
@@ -29,7 +32,8 @@ pnpm run build    # writes dist/: the page, its sound and the clip
 `tools/cattrace/README.md` describes every step. In short:
 
 - The bulk inputs and outputs live outside the checkout, in the folder named by `CAT_DATA`. The
-  only input is the clip, at `$CAT_DATA/video/cat.mp4`.
+  only input is the clip, at `$CAT_DATA/video/cat.mp4`: `source-clip.mp4` in the
+  [Videos release](https://github.com/nicu-chiciuc/chimera-cat/releases/tag/videos).
 - The tracing pipeline is Python (`tools/cattrace/*.py`); some steps download models from Hugging
   Face.
 - The throat and its song come from CHIMERA's own engine. Those two extractors load it from a
