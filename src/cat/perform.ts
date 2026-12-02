@@ -6,6 +6,7 @@
  * stays put; `FaceShapes` blends the mouth, lids and teeth.
  */
 import * as THREE from "three";
+import type { PawTrack } from "./paws.ts";
 
 /** a moment of the performance; `on` 0 is the page at rest, 1 the shapes and pose fully applied */
 export interface Face {
@@ -24,6 +25,7 @@ export interface Face {
 export interface CatPerformance {
   motion: Motion;
   shapes: FaceShapes;
+  paws: PawTrack;
 }
 
 export const REST_FACE: Readonly<Face> ={ on: 0, mouth: 0, eyeL: 1, eyeR: 1, yaw: 0, pitch: 0, roll: 0 };

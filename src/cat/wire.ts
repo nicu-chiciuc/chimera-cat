@@ -20,7 +20,7 @@ const CONTRAST = 1.6, GAIN = 2;
 /** the cat look's brightness for mid fur, so it reads about as bright as the blue, and its saturation boost */
 const CAT = 0.3, SAT = 1.3;
 /** the lines fade out over this many units at the bottom, where the video cuts the body */
-const FADE = 2.5;
+export const FADE = 2.5;
 
 const hex = (h: string): [number, number, number] => {
   const v = parseInt(h.slice(1), 16);
@@ -34,7 +34,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** a point's colour in a look, into out[o..o+2]: mid fur at the head's shell brightness, dark fur
  *  fading out, pale fur up to GAIN times as bright and towards the brighter blue */
-function shade(look: Look, l: WireLine, i: number, fade: number, out: Float32Array, o: number): void {
+export function shade(look: Look, l: WireLine, i: number, fade: number, out: Float32Array, o: number): void {
   const t = l.tone ? l.tone[i] : MID;
   const k = Math.min(GAIN, (t / MID) ** CONTRAST) * fade;
   if (look === "cat" && l.rgb) {
@@ -59,10 +59,19 @@ export interface WireMesh {
   dispose(): void;
 }
 
-const touch = (geo: LineSegmentsGeometry, name: string) => {
+export const touch = (geo: LineSegmentsGeometry, name: string) => {
   const a = geo.getAttribute(name);
   if (a instanceof THREE.InterleavedBufferAttribute) a.data.needsUpdate = true;
 };
+
+/** the shell's line style: see-through, max blending, fog, colour per point */
+export function shellMaterial(): LineMaterial {
+  const mat = new LineMaterial({ linewidth: WIDTH, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  mat.blending = THREE.CustomBlending;
+  mat.blendEquation = THREE.MaxEquation;
+  mat.fog = true;
+  return mat;
+}
 
 /** the shell groups `keep` passes; they fade out going down to `bottom` */
 export function wireMesh(w: CatWire, look: Look, bottom: number, keep: (group: string) => boolean): WireMesh {
@@ -114,10 +123,7 @@ export function wireMesh(w: CatWire, look: Look, bottom: number, keep: (group: s
       touch(geo, "instanceColorStart");
     }
   };
-  const mat = new LineMaterial({ linewidth: WIDTH, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-  mat.blending = THREE.CustomBlending;
-  mat.blendEquation = THREE.MaxEquation;
-  mat.fog = true;
+  const mat = shellMaterial();
   const mesh = new LineSegments2(geo, mat);
   mesh.frustumCulled = false;
   const group = new THREE.Group();

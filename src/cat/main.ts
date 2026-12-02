@@ -12,7 +12,9 @@ import throatFile from "./throat.generated.json";
 import posesFile from "./throat-poses.generated.json";
 import motionFile from "./motion-track.generated.json";
 import shapesFile from "./motion-shapes.generated.json";
+import pawsFile from "./paws-track.generated.json";
 import { parseMotion, parseShapes } from "./perform.ts";
+import { parsePaws } from "./paws.ts";
 
 const sources = import.meta.glob("./*-lines.json", { import: "default" });
 const wires = import.meta.glob("./cat-wire.json", { import: "default" });
@@ -26,5 +28,5 @@ if (!box || !load) throw new Error("cat: no #cat box or no lines");
 const wire = loadWire ? parseCatWire(await loadWire()) : null;
 // the throat is fitted to the traced cat, so it comes with the wireframe
 const throat = wire ? parseThroat(throatFile, parsePoses(posesFile)) : null;
-const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile) } : null;
+const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile), paws: parsePaws(pawsFile, motionFile) } : null;
 mountCat(box, parseCatLines(await load()), wire, throat, viewOpts(location.search), { audio: "/cat-audio.m4a", perf, onDrawn: () => (window.__catReady = true) });

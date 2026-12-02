@@ -19,6 +19,7 @@ import { throatView, type Throat } from "./throat.ts";
 import { poseSampler } from "./poses.ts";
 import { songPlayer } from "./player.ts";
 import { Bend, faceAt, insideLoop, mixFace, REST_FACE, type Face, type CatPerformance } from "./perform.ts";
+import { mixPaws, pawsAt, pawView, REST_PAWS, type PawPose } from "./paws.ts";
 
 interface Style {
   color: string;
@@ -210,6 +211,9 @@ export function mountCat(
 
   const shell = wire ? wireMesh(wire, o.look, bottom, shown) : null;
   if (shell) model.add(shell.group);
+  // the front legs: kept out of the framing above, so they never move the camera
+  const legs = wire && opts.perf && shown("paws") ? pawView(opts.perf.paws, o.look, bottom) : null;
+  if (legs) model.add(legs.group);
   const beams = new Beams();
   model.add(beams.group);
   // the throat is seen through the shell, as the head's insides are through its skin
@@ -226,6 +230,7 @@ export function mountCat(
   // the kitten's own performance eases in and out with the throat
   const perf = throat ? (opts.perf ?? null) : null;
   const face: Face = { ...REST_FACE }, faceFrom: Face = { ...REST_FACE }, faceGoal: Face = { ...REST_FACE };
+  const paw: PawPose = { ...REST_PAWS }, pawFrom: PawPose = { ...REST_PAWS }, pawGoal: PawPose = { ...REST_PAWS };
   const bend = new Bend();
   /** the song time a headless render holds (window.__catAt), over the clock and `song=` */
   let renderT: number | null = null;
@@ -238,6 +243,7 @@ export function mountCat(
     singing = on;
     from.set(inner.pose);
     Object.assign(faceFrom, face);
+    Object.assign(pawFrom, paw);
     easeT = 0;
     bar.show(look, throatOn, singing);
     wake();
@@ -250,14 +256,18 @@ export function mountCat(
     else goal.set(throat.rest);
     if (perf && at !== null) faceAt(perf.motion, at, faceGoal);
     else Object.assign(faceGoal, REST_FACE);
+    if (perf && at !== null) pawsAt(perf.paws, at, pawGoal);
+    else Object.assign(pawGoal, REST_PAWS);
     if (easeT < 1) {
       easeT = o.still ? 1 : Math.min(1, easeT + dt / EASE_REST);
       const e = ease(easeT);
       for (let i = 0; i < goal.length; i++) inner.pose[i] = from[i] + (goal[i] - from[i]) * e;
       mixFace(faceFrom, faceGoal, e, face);
+      mixPaws(pawFrom, pawGoal, e, paw);
     } else {
       inner.pose.set(goal);
       Object.assign(face, faceGoal);
+      Object.assign(paw, pawGoal);
     }
     bend.set(face);
     probe.t = singing ? t : null;
@@ -272,7 +282,10 @@ export function mountCat(
     if (!holeLoop || z < HOLE_Z || x < hb.x0 || x > hb.x1 || y < hb.y0 || y > hb.y1) return 1;
     return 1 - holeK * smooth(-0.02, 0.12, insideLoop(holeLoop, x, y));
   };
-  const outsideHole: Keep = (x, y, z) => holeDim(x, y, z) > 0.5;
+  // the legs cover the shell behind them, as the mouth's hole does
+  const shellDim = (x: number, y: number, z: number) => holeDim(x, y, z) * (legs ? legs.dim(x, y, z) : 1);
+  const outsideHole: Keep = (x, y, z) => shellDim(x, y, z) > 0.5;
+  let wasPerforming = true, shellDrawn: number | undefined = -1;
   /** the features, for an eye at `cam` (the model's frame); `side` is how much it is seen from the side */
   const drawLines = (cam: THREE.Vector3, side: number) => {
     const S = STYLES[look], cut = 0.22 + 0.78 * side;
@@ -301,6 +314,7 @@ export function mountCat(
       }
     };
     if (!perf || !performing) {
+      holeK = 0;
       for (const g of wire?.groups ?? []) if (!SHELL_GROUPS.has(g.name) && shown(g.name)) for (const l of g.lines) put(g.name, l.pts);
       for (const g of data.groups) if (shown(g.name) && !(wire && REDRAWN.has(g.name))) for (const l of g.lines) put(g.name, l);
       for (const e of wire?.eyes ?? []) eyeball(put, e, cam, shown, tmp, null);
@@ -319,7 +333,7 @@ export function mountCat(
       hb.y0 = Math.min(hb.y0, holeLoop[i + 1] - 0.2);
       hb.y1 = Math.max(hb.y1, holeLoop[i + 1] + 0.2);
     }
-    const hole = holeK > 0 ? outsideHole : null;
+    const hole = holeK > 0 || legs ? outsideHole : null;
     const lids = [perf.shapes.lid(0, face.eyeL), perf.shapes.lid(1, face.eyeR)];
     const opening = [face.eyeL, face.eyeR];
     const eyeOf = (x: number) => (x < 0 ? 0 : 1);
@@ -397,6 +411,7 @@ export function mountCat(
     gl.setSize(w, h, false);
     beams.setResolution(w, h);
     shell?.setResolution(w, h);
+    legs?.setResolution(w, h);
     inner?.setResolution(w, h);
     const aspect = w / h, t = Math.tan(rad(FOV / 2));
     fitHalf = MARGIN * Math.max(half.y, reach / aspect);
@@ -456,6 +471,7 @@ export function mountCat(
     (l) => {
       look = l;
       shell?.setLook(l);
+      legs?.setLook(l);
       bar.show(l, throatOn, singing);
       wake();
     },
@@ -494,11 +510,15 @@ export function mountCat(
     headX.set(1, 0, 0);
     if (performing) headX.applyQuaternion(bend.q);
     const side = smooth(0.25, 0.8, Math.abs(toCam.copy(eye).sub(target).normalize().dot(headX)));
+    legs?.draw(paw);
     drawLines(eye, side);
-    shell?.perform(performing ? bend : null, performing && holeK > 0 ? holeDim : null);
+    // at rest the cover holds, so the shell is only redone when something moved
+    if (performing || wasPerforming || legs?.drawn !== shellDrawn) shell?.perform(performing ? bend : null, legs || (performing && holeK > 0) ? shellDim : null);
+    wasPerforming = performing;
+    shellDrawn = legs?.drawn;
     if (inner) {
       inner.group.visible = throatOn;
-      if (throatOn) inner.draw(eye, 1, performing ? bend : null);
+      if (throatOn) inner.draw(eye, 1, performing ? bend : null, legs ? legs.dim : null);
     }
     gl.render(scene, camera);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -557,6 +577,7 @@ export function mountCat(
     window.__catAt = undefined;
     beams.dispose();
     shell?.dispose();
+    legs?.dispose();
     inner?.dispose();
     gl.dispose();
     gl.forceContextLoss();

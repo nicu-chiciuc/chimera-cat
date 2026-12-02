@@ -54,9 +54,10 @@ export interface ThroatView {
   pose: Float32Array;
   /**
    * draws it for an eye at this point (the model's own frame), this bright, turned with the head by
-   * `bend` when given; returns how much it is seen from the side (0 front or back, 1 side)
+   * `bend` when given, and the runs `cover` dims under half drawn that dim (what is in front of it);
+   * returns how much it is seen from the side (0 front or back, 1 side)
    */
-  draw(eye: THREE.Vector3, gain: number, bend?: Bend | null): number;
+  draw(eye: THREE.Vector3, gain: number, bend?: Bend | null, cover?: ((x: number, y: number, z: number) => number) | null): number;
   setResolution(w: number, h: number): void;
   dispose(): void;
 }
@@ -72,7 +73,7 @@ export function throatView(t: Throat): ThroatView {
   return {
     group: beams.group,
     pose,
-    draw(eye, gain, bend) {
+    draw(eye, gain, bend, cover) {
       const b = bend && !bend.idle ? bend : null, turned = !!b;
       centre.copy(t.centre);
       sideDir.copy(t.side);
@@ -100,7 +101,18 @@ export function throatView(t: Throat): ThroatView {
           a *= 1 - 0.65 * facing * facing;
         }
         if (l.trachea) a *= smooth(t.poses.end, t.poses.end + rise, views[i][1]);
-        if (a > 1e-3) beams.line(p, l.n, l.color, l.width, { alpha: a, hot: l.hot });
+        if (a <= 1e-3) return;
+        if (!cover) return void beams.line(p, l.n, l.color, l.width, { alpha: a, hot: l.hot });
+        // runs of covered and clear points, each run sharing its end point with the next
+        let start = 0, k0 = cover(p[0], p[1], p[2]);
+        for (let j = 1; j <= l.n; j++) {
+          const k = j < l.n ? cover(p[3 * j], p[3 * j + 1], p[3 * j + 2]) : NaN;
+          if (j < l.n && k < 0.5 === k0 < 0.5) continue;
+          const end = Math.min(l.n, j + 1);
+          if (end - start >= 2) beams.line(p.subarray(3 * start, 3 * end), end - start, l.color, l.width, { alpha: k0 < 0.5 ? a * k0 : a, hot: l.hot });
+          start = j;
+          k0 = k;
+        }
       });
       beams.end();
       return side;
