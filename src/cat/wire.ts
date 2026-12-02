@@ -2,7 +2,7 @@
  * The cat's shell (rings, verticals, meridians) as one static mesh of fat line segments, built
  * once and styled as the head styles its shell (src/ui/render/anatomy3d.ts update(): blueDim,
  * 0.85 px, alpha 0.42): max blending, fog, no depth test, so it is see-through. Each point's
- * brightness follows the video still around that level; the cat look takes the still's colour.
+ * brightness follows the video still around that level; the brown look takes the still's colour.
  */
 import * as THREE from "three";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
@@ -17,7 +17,7 @@ const WIDTH = 0.85, ALPHA = 0.42;
 /** the tone the head's own shell brightness stands for (mid fur) */
 const MID = 0.65;
 const CONTRAST = 1.6, GAIN = 2;
-/** the cat look's brightness for mid fur, so it reads about as bright as the blue, and its saturation boost */
+/** the brown look's brightness for mid fur, so it reads about as bright as the blue, and its saturation boost */
 const CAT = 0.3, SAT = 1.3;
 /** the lines fade out over this many units at the bottom, where the video cuts the body */
 export const FADE = 2.5;
@@ -37,7 +37,7 @@ const smooth = (a: number, b: number, x: number) => {
 export function shade(look: Look, l: WireLine, i: number, fade: number, out: Float32Array, o: number): void {
   const t = l.tone ? l.tone[i] : MID;
   const k = Math.min(GAIN, (t / MID) ** CONTRAST) * fade;
-  if (look === "cat" && l.rgb) {
+  if (look === "brown" && l.rgb) {
     // thin lines on black wash the ginger towards tan, so it is made a little stronger
     const r = l.rgb, m = Math.max(r[3 * i], r[3 * i + 1], r[3 * i + 2]);
     for (let c = 0; c < 3; c++) out[o + c] = CAT * k * Math.max(0, m - (m - r[3 * i + c]) * SAT);

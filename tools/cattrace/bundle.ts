@@ -3,8 +3,8 @@
  * to show inline in a chat frame: a 560 px box, full width, dark only inside the box.
  *   bun tools/cattrace/bundle.ts --out cat.html [--data placeholder | --data lines.json] [--wire wire.json] [--audio cat-audio.m4a] [--video cat-video.mp4]
  * Without --data: src/cat/cat-lines.json and src/cat/cat-wire.json, or the placeholder while the
- * lines are missing. --audio inlines the video's sound for SING as a data URI; without it SING is silent.
- * --video inlines the clip for VIDEO; without it there is no VIDEO switch.
+ * lines are missing. --audio inlines the video's sound for Play as a data URI; without it Play is silent.
+ * --video inlines the clip for the page with the video (`video=1`); without it there are no page tabs.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

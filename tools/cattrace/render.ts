@@ -3,10 +3,10 @@
  * exact times (frame i at i/30 s), through the page's own `window.__catAt` hook: no clock, no
  * dropped or repeated frames, and the idle sway taken from the time, so runs repeat.
  *   bun tools/cattrace/render.ts --bundle cat.html --out dir [--frames 0-665 | 12,240,565] [--size 540] [--scale 2]
- *     [--yaw -20 --pitch 6 --zoom 1.6 --at 0,-1.8 --look blue --hide throat] [--name cam-a] [--sway 0]
- *     [--video 1: the camera follows the video's framing; needs a bundle made with --video]
- * Writes dir/<name>0000.png …, numbered by frame. The page is loaded once with still=1 and the switch
- * row hidden (bar=0); the picture is --size CSS px at --scale device px each.
+ *     [--yaw -20 --pitch 6 --zoom 1.6 --at 0,-1.8 --color blue --hide throat] [--name cam-a] [--sway 0]
+ *     [--video 1: the page with the video, the camera following its framing; needs a bundle made with --video]
+ * Writes dir/<name>0000.png …, numbered by frame. The page is loaded once with still=1 and the
+ * controls hidden (bar=0); the picture is --size CSS px at --scale device px each.
  */
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
@@ -37,7 +37,7 @@ function frames(spec: string): number[] {
 const list = frames(arg("--frames", `0-${FRAMES - 1}`) ?? "");
 
 const q = new URLSearchParams({ still: "1", bar: "0" });
-for (const k of ["yaw", "pitch", "zoom", "at", "look", "hide", "only", "ortho", "ppu", "video"]) {
+for (const k of ["yaw", "pitch", "zoom", "at", "color", "hide", "only", "ortho", "ppu", "video"]) {
   const v = arg(`--${k}`);
   if (v !== undefined) q.set(k, v);
 }

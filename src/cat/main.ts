@@ -1,10 +1,12 @@
 /**
- * index.html: the traced cat on CHIMERA's screen. Shows the wireframe in src/cat/cat-wire.json with
+ * index.html (at /) and video.html (at /video): the traced cat on CHIMERA's screen. Shows the wireframe in src/cat/cat-wire.json with
  * the traced features in src/cat/cat-lines.json, or the placeholder lines with `data=placeholder`
- * or while the cat's files are missing. URL parameters: `viewOpts` in lines.ts. SING plays
- * /cat-audio.m4a (public/); without it the throat sings silently. VIDEO shows /cat-video.mp4.
+ * or while the cat's files are missing. URL parameters: the controls' in address.ts, the tools' in
+ * `viewOpts` (lines.ts). Play plays /cat-audio.m4a (public/); without it the throat sings silently.
+ * /video shows /cat-video.mp4 beside the cat.
  */
 import { parseCatLines, parseCatWire, viewOpts } from "./lines.ts";
+import type { Routes } from "./address.ts";
 import { mountCat } from "./view.ts";
 import { parseThroat } from "./throat.ts";
 import { parsePoses } from "./poses.ts";
@@ -29,4 +31,13 @@ const wire = loadWire ? parseCatWire(await loadWire()) : null;
 // the throat is fitted to the traced cat, so it comes with the wireframe
 const throat = wire ? parseThroat(throatFile, parsePoses(posesFile)) : null;
 const perf = wire ? { motion: parseMotion(motionFile), shapes: parseShapes(shapesFile), paws: parsePaws(pawsFile, motionFile) } : null;
-mountCat(box, parseCatLines(await load()), wire, throat, viewOpts(location.search), { audio: "/cat-audio.m4a", video: "/cat-video.mp4", perf, onDrawn: () => (window.__catReady = true) });
+// the page is the path: / is the cat, /video the cat beside the video
+const routes: Routes = {
+  page: (u) => (/^\/video(\.html)?\/?$/.test(u.pathname) ? "video" : "cat"),
+  to(u, page) {
+    const next = new URL(u);
+    next.pathname = page === "video" ? "/video" : "/";
+    return next;
+  },
+};
+mountCat(box, parseCatLines(await load()), wire, throat, viewOpts(location.search), { routes, audio: "/cat-audio.m4a", video: "/cat-video.mp4", perf, onDrawn: () => (window.__catReady = true) });

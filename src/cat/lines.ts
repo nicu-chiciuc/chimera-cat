@@ -18,7 +18,7 @@ declare global {
     __catReady?: boolean;
     /** for headless checks: the song time the throat was last drawn at (null: not singing), its clock and the sound */
     __catSing?: { t: number | null; clock: string; audio: HTMLAudioElement | null; video: HTMLVideoElement | null };
-    /** for headless renders: draws the cat at this song time (s) now, performing, with the sway taken from the time (or none); with VIDEO on the video shows that frame */
+    /** for headless renders: draws the cat at this song time (s) now, performing, with the sway taken from the time (or none); on the video page the video shows that frame */
     __catAt?: (t: number, sway?: boolean) => void;
   }
 }
@@ -139,11 +139,11 @@ export function parseCatRings(buf: ArrayBuffer): CatRings {
   return { rings, shell, pos, tone, rgb };
 }
 
-export type Look = "blue" | "cat";
+/** the colour the cat is drawn in (`color=` in the address, address.ts) */
+export type Look = "brown" | "blue";
 
-/** what to show, from the URL: yaw and pitch in degrees (0/0 is the front) */
+/** the tools' view options, from the URL: yaw and pitch in degrees (0/0 is the front); the controls' options are in address.ts */
 export interface ViewOpts {
-  look: Look;
   yaw: number;
   pitch: number;
   ortho: boolean;
@@ -158,10 +158,8 @@ export interface ViewOpts {
   still: boolean;
   /** hold the throat and the cat's performance at this time of the song (s), silent */
   song: number | null;
-  /** show the switch row (bar=0 hides it, for renders) */
+  /** show the controls (bar=0 hides them, for renders) */
   bar: boolean;
-  /** the video beside the cat, the camera following its framing */
-  video: boolean;
 }
 
 export function viewOpts(search: string): ViewOpts {
@@ -174,7 +172,6 @@ export function viewOpts(search: string): ViewOpts {
   const flag = (k: string) => q.has(k) && q.get(k) !== "0";
   const at = (q.get("at") ?? "").split(",").filter(Boolean).map(Number);
   return {
-    look: q.get("look") === "blue" ? "blue" : "cat",
     // by default a little turned and from a little above, so the cat reads as round at once
     yaw: num("yaw", 18),
     pitch: num("pitch", 6),
@@ -187,6 +184,5 @@ export function viewOpts(search: string): ViewOpts {
     still: flag("still"),
     song: q.get("song") ? Math.max(0, num("song", 0)) : null,
     bar: q.get("bar") !== "0",
-    video: flag("video"),
   };
 }

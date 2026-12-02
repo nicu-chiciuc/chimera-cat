@@ -3,9 +3,10 @@
  * options given before it, and they carry over to the next:
  *   bun tools/cattrace/shot.ts --data placeholder --size 960 --out front.png --yaw 30 --out turn.png
  * Options: --yaw/--pitch degrees, --ortho [0|1], --zoom, --ppu px-per-unit (ortho), --at x,y,
- * --look cat|blue, --only eyes,nose, --hide rings, --data placeholder, --size 960 or 960x540,
- * --t 5.77 the throat held at that time of the song, silent (--t "" back to rest), --video 1 the
- * video beside the cat (shot once the video shows its frame).
+ * --color brown|blue, --throat 0, --bar 0 (no controls), --only eyes,nose, --hide rings, --data placeholder,
+ * --size 960 or 960x540, --t 5.77 the throat held at that time of the song, silent (--t "" back to
+ * rest), --video 1 the page with the video beside the cat (/video, or video=1 in a bundle; shot once
+ * the video shows its frame), --video 0 back to the cat alone.
  * --fps N (before an --out): after that shot, frame times of the moving page with the CPU slowed N times.
  * The single-file bundle instead: --bundle cat.html --width 728 --out bundle.png (--page goes
  * back to the page). --path cat.html shoots another page of the server.
@@ -31,13 +32,15 @@ interface Shot {
   bundle: string | null;
   /** the dev server's page */
   path: string;
+  /** the page with the video */
+  video: boolean;
   /** measure frame times with the CPU slowed this many times (0: don't) */
   fps: number;
 }
 
 function parse(argv: string[]): Shot[] {
   const q = new Map<string, string>();
-  let width = 960, height = 960, bundle: string | null = null, fps = 0, path = "";
+  let width = 960, height = 960, bundle: string | null = null, fps = 0, path = "", video = false;
   const shots: Shot[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => {
@@ -52,12 +55,16 @@ function parse(argv: string[]): Shot[] {
       case "--only":
       case "--hide":
       case "--data":
-      case "--look":
+      case "--color":
+      case "--throat":
+      case "--bar":
       case "--at":
       case "--ppu":
       case "--view":
-      case "--video":
         q.set(a.slice(2), next());
+        break;
+      case "--video":
+        video = next() === "1";
         break;
       case "--path":
         path = next();
@@ -92,8 +99,8 @@ function parse(argv: string[]): Shot[] {
         path = "";
         break;
       case "--out": {
-        const query = new URLSearchParams([...q, ["still", "1"]]).toString();
-        shots.push({ out: resolve(next()), query, width, height, bundle, path, fps });
+        const query = new URLSearchParams([...q, ["still", "1"], ...(video && bundle ? [["video", "1"]] : [])]).toString();
+        shots.push({ out: resolve(next()), query, width, height, bundle, path: path || (video ? "video" : ""), video, fps });
         fps = 0;
         break;
       }
@@ -170,7 +177,7 @@ async function take(page: Page, s: Shot, errors: string[]): Promise<void> {
   await page.setViewportSize({ width: s.width, height: s.bundle ? 640 : s.height });
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => window.__catReady === true, null, { timeout: 30_000 });
-  if (new URLSearchParams(s.query).get("video") === "1") {
+  if (s.video) {
     await page.waitForFunction(() => {
       const v = window.__catSing?.video;
       return !!v && v.readyState >= 2 && !v.seeking;
