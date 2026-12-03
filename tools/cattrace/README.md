@@ -89,7 +89,8 @@ time, under 6 GB.
 ### Play on the page
 
 Play plays the video's sound from the start and the throat sings with it; Stop, or the end, eases
-the throat back to rest (0.3 s). Play switches the throat on; switching it off stops the song.
+the throat back to rest (0.3 s). The Throat switch only shows or hides the throat: the song plays
+on either way, and Play leaves the switch as it is.
 - `src/cat/poses.ts` decodes the pose file: per part of the throat a mean pose plus K offset poses
   with a weight per frame, and the points the blend misses by more than 3 px (at 43 px per unit)
   stored exactly. The pose at a time is linear between frames. The trachea's lowest rings, which

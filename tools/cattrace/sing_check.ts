@@ -8,7 +8,8 @@
  *   sound's own progress against the wall clock;
  * - pressing Play, then Stop, stops it: the clock is off and the picture is the rest picture again;
  * - at the end it stops by itself and the picture is the rest picture again;
- * - with the throat switched off (`throat=0`), Play switches it on;
+ * - with the throat switched off (`throat=0`), Play plays and leaves it off; the switch, flipped
+ *   while the song plays, leaves the sound playing on;
  * - `--silent`: a bundle without sound sings on its timer.
  * - `--video` (a bundle made with --video, or the site): on the page with the video, the video's
  *   time and the frames it shows against the sound's clock over the whole song, every animation
@@ -179,12 +180,27 @@ try {
   report.handled = { afterDragAndZoom: turned, afterDoubleClick: home, stillFollowing: [turned, home].every((s) => s.clock === "audio" && s.drawn !== null && Math.abs(s.audio - s.drawn) < 0.02) };
   await singButton(page).click();
 
-  // ---- the throat switched off: Play switches it on
+  // ---- the throat switched off: Play leaves it off, and the switch leaves the song playing
   await open(bundle, "still=1&throat=0");
   const throatBefore = await throatOn(page);
   await singButton(page).click();
-  await page.waitForTimeout(500);
-  report.hiddenThroat = { throatOnBefore: throatBefore, throatOnAfterPlay: await throatOn(page), clock: (await sample(page, true)).clock };
+  await page.waitForTimeout(1500);
+  const hidden = await sample(page, true);
+  const throatAfterPlay = await throatOn(page);
+  await page.getByText("Throat", { exact: true }).click();
+  await page.waitForTimeout(1000);
+  const switchedOn = await sample(page, true);
+  await page.getByText("Throat", { exact: true }).click();
+  await page.waitForTimeout(1000);
+  const switchedOff = await sample(page, true);
+  report.hiddenThroat = {
+    throatOnBefore: throatBefore,
+    throatOnAfterPlay: throatAfterPlay,
+    afterPlay: hidden,
+    switchedOn,
+    switchedOff,
+    songPlayedOn: [hidden, switchedOn, switchedOff].every((s, i, all) => s.clock === "audio" && s.drawn !== null && (i === 0 || s.audio > all[i - 1].audio + 0.5)),
+  };
   await singButton(page).click();
 
   // ---- the page with the video: every animation frame of the song, the video's time against the sound's, and each

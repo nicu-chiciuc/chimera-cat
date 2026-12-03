@@ -273,7 +273,6 @@ export function mountCat(
   function setSinging(on: boolean) {
     if (!player || !inner) return;
     if (on) {
-      addr.set(THROAT, true);
       player.start();
       // in the same tap as the sound, so phones let it play
       if (video && videoOn) {
@@ -549,12 +548,8 @@ export function mountCat(
       shell?.setLook(l);
       legs?.setLook(l);
     }
-    const th = !!inner && addr.get(THROAT);
-    if (th !== throatOn) {
-      throatOn = th;
-      // a hidden throat doesn't sing
-      if (!th && singing) setSinging(false);
-    }
+    // the switch only shows or hides the throat: the song goes on either way
+    throatOn = !!inner && addr.get(THROAT);
     if (video && (addr.page === "video") !== videoOn) setVideo(!videoOn);
     ui.sync();
     wake();
